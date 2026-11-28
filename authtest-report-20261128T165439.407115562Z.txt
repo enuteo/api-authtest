@@ -1,0 +1,179 @@
+API Authtest execution report
+Generated: 2026-11-28T13:54:39.407115562-03:00
+Base URL: http://localhost:8091
+
+User: user
+Roles: user, objectrole
+Authentication: successful
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: ALLOWED (owner)
+Expected HTTP status: 200
+Request URL: http://localhost:8091/object/1
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-type: application/json
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+{"id":1,"name":"First object"}
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: DENIED (not owner)
+Expected HTTP status: 403 (não tem permissão de acessar o recurso)
+Request URL: http://localhost:8091/object/2
+HTTP version: HTTP_1_1
+HTTP status: 403
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-type: application/problem+json
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+{"detail":"não tem permissão de acessar o recurso","instance":"/object/2","status":403,"title":"Forbidden"}
+
+User: admin
+Roles: admin, objectrole
+Authentication: successful
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: ALLOWED (shared with user)
+Expected HTTP status: 200
+Request URL: http://localhost:8091/object/1
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-type: application/json
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+{"id":1,"name":"First object"}
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: ALLOWED (owner)
+Expected HTTP status: 200
+Request URL: http://localhost:8091/object/2
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-type: application/json
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  transfer-encoding: chunked
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+{"id":2,"name":"Second object"}
+
+User: notuser
+Roles: 
+Authentication: successful
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: DENIED (not owner)
+Expected HTTP status: 401 (não autorizado a funcionalidade)
+Request URL: http://localhost:8091/object/1
+HTTP version: HTTP_1_1
+HTTP status: 401
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-length: 32
+  content-type: text/plain;charset=UTF-8
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+não autorizado a funcionalidade
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: DENIED (not owner)
+Expected HTTP status: 401 (não autorizado a funcionalidade)
+Request URL: http://localhost:8091/object/2
+HTTP version: HTTP_1_1
+HTTP status: 401
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-length: 32
+  content-type: text/plain;charset=UTF-8
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+não autorizado a funcionalidade
+
+User: (unauthenticated)
+Roles: none
+Authentication: not attempted; no bearer token sent
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: DENIED (no credentials)
+Expected HTTP status: 407 (não há autenticação)
+Request URL: http://localhost:8091/object/1
+HTTP version: HTTP_1_1
+HTTP status: 407
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-length: 23
+  content-type: text/plain;charset=UTF-8
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+não há autenticação
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: DENIED (no credentials)
+Expected HTTP status: 407 (não há autenticação)
+Request URL: http://localhost:8091/object/2
+HTTP version: HTTP_1_1
+HTTP status: 407
+Response headers:
+  cache-control: no-cache, no-store, max-age=0, must-revalidate
+  content-length: 23
+  content-type: text/plain;charset=UTF-8
+  date: Sat, 28 Nov 2026 16:54:40 GMT
+  expires: 0
+  pragma: no-cache
+  x-content-type-options: nosniff
+  x-frame-options: DENY
+  x-xss-protection: 0
+Response body:
+não há autenticação

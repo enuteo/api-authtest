@@ -40,7 +40,8 @@ public class EndpointService {
 
 					Map<?, ?> operation = (Map<?, ?>) operationEntry.getValue();
 					endpoints.add(new Endpoint(path, method.toUpperCase(),
-							asString(operation.get("operationId")), asString(operation.get("summary"))));
+							asString(operation.get("operationId")), asString(operation.get("summary")),
+							requiredRoles(operation)));
 				
 				}
 
@@ -54,6 +55,18 @@ public class EndpointService {
 
 	private String asString(Object value) {
 		return value == null ? null : String.valueOf(value);
+	}
+
+	private List<String> requiredRoles(Map<?, ?> operation) {
+		Object value = operation.get("x-required-roles");
+		if (value == null) {
+			return List.of();
+		}
+		if (!(value instanceof List<?> roles)
+				|| roles.stream().anyMatch(role -> !(role instanceof String text) || text.isBlank())) {
+			throw new IllegalArgumentException("OpenAPI field 'x-required-roles' must be a list of role names.");
+		}
+		return roles.stream().map(String.class::cast).toList();
 	}
 
 	private Map<?, ?> getMapFromDoc(Resource openApiSpec) throws IOException{

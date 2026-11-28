@@ -52,7 +52,7 @@ class AuthenticationServiceTests {
 				authorizationHeaders.add(authorization);
 			}
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
-			writeResponse(exchange, authorization == null ? 401 : 200,
+			writeResponse(exchange, authorization == null ? 407 : 200,
 					authorization == null ? "{\"error\":\"unauthorized\"}" : "{\"id\":1}");
 		});
 		server.start();
@@ -93,8 +93,8 @@ class AuthenticationServiceTests {
 		EndpointExecutionService executionService = new EndpointExecutionService(
 				new AuthenticationService(), new CallService());
 		List<Endpoint> endpoints = List.of(
-				new Endpoint("/object/{id}", "GET", "getObjectById", "Get object"),
-				new Endpoint("/object/{id}", "GET", "getObjectById", "Get another object"));
+				new Endpoint("/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole")),
+				new Endpoint("/object/{id}", "GET", "getObjectById", "Get another object", List.of("objectrole")));
 
 		Path reportPath = executionService.execute(
 				config,
@@ -120,8 +120,12 @@ class AuthenticationServiceTests {
 		assertTrue(reportPath.getFileName().toString()
 				.matches("authtest-report-\\d{8}T\\d{6}\\.\\d{9}Z\\.txt"));
 		String report = Files.readString(reportPath);
-		assertEquals(8, report.split("HTTP status: 200", -1).length - 1);
-		assertEquals(2, report.split("HTTP status: 401", -1).length - 1);
+		assertEquals(8, report.split("\nHTTP status: 200\n", -1).length - 1);
+		assertEquals(2, report.split("\nHTTP status: 407\n", -1).length - 1);
+		assertEquals(2, report.split("Expected HTTP status: 401", -1).length - 1);
+		assertEquals(2, report.split("Expected HTTP status: 407", -1).length - 1);
+		assertTrue(report.contains("Expected HTTP status: 401 (não autorizado a funcionalidade)"));
+		assertTrue(report.contains("Expected HTTP status: 407 (não há autenticação)"));
 		assertTrue(report.contains("User: yaml-user"));
 		assertTrue(report.contains("Roles: user, objectrole"));
 		assertTrue(report.contains("User: yaml-notuser"));
@@ -156,6 +160,20 @@ class AuthenticationServiceTests {
 				null,
 				null,
 				null));
+	}
+
+	@Test
+	void readsRequiredRolesFromOpenApiExtension() throws IOException {
+		List<Endpoint> parsedEndpoints = new EndpointService().readEndpoints(new ByteArrayResource("""
+				openapi: 3.0.3
+				paths:
+				  /object/{id}:
+				    get:
+				      operationId: getObjectById
+				      x-required-roles: [objectrole]
+				""".getBytes(StandardCharsets.UTF_8)));
+
+		assertEquals(List.of("objectrole"), parsedEndpoints.getFirst().getRequiredRoles());
 	}
 
 	private static void writeResponse(

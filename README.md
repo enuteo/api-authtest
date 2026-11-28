@@ -45,6 +45,8 @@ objects:
     instances:
       - id: objeto-do-user
         owner: "${AUTHTEST_USER_USERNAME:user}"
+        sharedWith:
+          - "${AUTHTEST_ADMIN_USERNAME:admin}"
         pathParameters:
           id: "1"
       - id: objeto-do-admin
@@ -61,6 +63,15 @@ da resposta, o objeto, o dono e o acesso esperado: `ALLOWED (owner)` para o dono
 para os demais usuários e `DENIED (no credentials)` na chamada sem token. Um usuário que
 não é dono e recebe sucesso indica BOLA. A ferramenta ainda não emite o veredito; o
 relatório mostra o esperado ao lado da resposta recebida.
+
+Na configuração de exemplo, `sharedWith` também lista os superiores do dono que possuem
+a role `objectrole`. `secure-api` valida a hierarquia no banco; um usuário também precisa
+ter a role para chamar o endpoint.
+
+O relatório mostra o status HTTP esperado para cada chamada: `407` quando não há token,
+`401` quando o usuário autenticado não tem a role exigida, `403` quando tem a role mas
+não tem acesso ao objeto, e `200` quando pode acessar. As roles exigidas são lidas da
+extensão `x-required-roles` da operação no OpenAPI.
 
 O arquivo é validado antes de qualquer requisição: a operação precisa existir no OpenAPI,
 o dono e os usuários de `sharedWith` precisam existir em `users.yaml`, todos os
@@ -88,6 +99,11 @@ e imagens podem ser personalizados pelas variáveis `KEYCLOAK_ADMIN_USERNAME`,
 `KEYCLOAK_MANAGEMENT_PORT`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_IMAGE` e
 `KEYCLOAK_IMAGE`. Os containers usam volumes persistentes e o script não
 sobrescreve containers existentes com os nomes configurados.
+
+O PostgreSQL cria `app_users`, `user_hierarchy` e `base_objects.owner_id`. Na
+hierarquia de exemplo, `user` responde a `admin`, que responde a `notuser`;
+assim, cada gestor acima do dono pode visualizar o objeto, desde que também
+tenha a role `objectrole`.
 
 Para iniciar a pilha integrada a partir da raiz de `api-authtest`, execute
 `docker compose up`. O arquivo `compose.yaml` inclui

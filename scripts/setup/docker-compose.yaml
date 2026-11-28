@@ -26,9 +26,23 @@ services:
       PGDATABASE: ${POSTGRES_DB:-keycloak}
       PGUSER: ${POSTGRES_USER:-keycloak}
       PGPASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+      AUTHTEST_USER_USERNAME: ${AUTHTEST_USER_USERNAME:-user}
+      AUTHTEST_ADMIN_USERNAME: ${AUTHTEST_ADMIN_USERNAME:-admin}
+      AUTHTEST_NOTUSER_USERNAME: ${AUTHTEST_NOTUSER_USERNAME:-notuser}
     volumes:
       - ./database/base-objects.sql:/base-objects.sql:ro
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/base-objects.sql"]
+    command:
+      - psql
+      - -v
+      - ON_ERROR_STOP=1
+      - -v
+      - user_username=${AUTHTEST_USER_USERNAME:-user}
+      - -v
+      - admin_username=${AUTHTEST_ADMIN_USERNAME:-admin}
+      - -v
+      - notuser_username=${AUTHTEST_NOTUSER_USERNAME:-notuser}
+      - -f
+      - /base-objects.sql
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.5

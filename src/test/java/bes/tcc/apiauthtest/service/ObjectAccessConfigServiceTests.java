@@ -37,7 +37,7 @@ class ObjectAccessConfigServiceTests {
 					new AuthenticationUser("notuser", "p3", List.of())));
 
 	private final List<Endpoint> endpoints = List.of(
-			new Endpoint("/object/{id}", "GET", "getObjectById", "Get object"),
+			new Endpoint("/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole")),
 			new Endpoint("/report", "GET", "getReport", "Get report"));
 
 	private ObjectAccessConfig read(String yaml) throws IOException {
@@ -208,7 +208,7 @@ class ObjectAccessConfigServiceTests {
 		server.createContext("/object", exchange -> {
 			String authorization = exchange.getRequestHeaders().getFirst("Authorization");
 			String id = exchange.getRequestURI().getPath().replace("/object/", "");
-			writeResponse(exchange, authorization == null ? 401 : 200, "{\"id\":" + id + "}");
+			writeResponse(exchange, authorization == null ? 407 : 200, "{\"id\":" + id + "}");
 		});
 		server.start();
 		try {
@@ -238,6 +238,13 @@ class ObjectAccessConfigServiceTests {
 			assertEquals(2, count(report, "Expected access: ALLOWED (owner)"));
 			assertEquals(4, count(report, "Expected access: DENIED (not owner)"));
 			assertEquals(2, count(report, "Expected access: DENIED (no credentials)"));
+			assertEquals(2, count(report, "Expected HTTP status: 200"));
+			assertEquals(2, count(report, "Expected HTTP status: 401"));
+			assertEquals(2, count(report, "Expected HTTP status: 403"));
+			assertEquals(2, count(report, "Expected HTTP status: 407"));
+			assertEquals(2, count(report, "Expected HTTP status: 401 (não autorizado a funcionalidade)"));
+			assertEquals(2, count(report, "Expected HTTP status: 403 (não tem permissão de acessar o recurso)"));
+			assertEquals(2, count(report, "Expected HTTP status: 407 (não há autenticação)"));
 			assertTrue(report.contains("Object: obj-admin (owner: admin)"));
 			assertTrue(report.contains("/object/2"));
 			assertFalse(report.contains("/object/99"));

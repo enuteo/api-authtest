@@ -43,8 +43,10 @@ imagens `tcc/*:local` se necessário e inclui PostgreSQL e Keycloak com o realm
 incluído no Compose completo como perfil opcional e autentica as contas
 configuradas em `api-authtest/src/main/resources/users.yaml`. Para endpoints
 com `{id}`, a chave `objects` de cada conta define os IDs consultados. Os
-serviços `no-secure-api` e `secure-api` usam a tabela `base_objects`, criada e
-populada no PostgreSQL do Compose:
+serviços `no-secure-api` e `secure-api` usam `base_objects`, que possui
+`owner_id`. A tabela `app_users` relaciona o nome do usuário do JWT ao seu ID,
+e `user_hierarchy` registra pares `(user_id, manager_id)` para a consulta
+recursiva da hierarquia:
 
 ```bash
 AUTHTEST_USER_PASSWORD='<senha-user>' \

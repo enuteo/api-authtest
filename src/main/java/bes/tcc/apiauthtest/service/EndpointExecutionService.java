@@ -145,6 +145,12 @@ public class EndpointExecutionService {
 			expected = expectedAccess(object, user.username());
 			appendObject(report, object, expected);
 		}
+		int expectedStatus = expectedHttpStatus(endpoint, user, object);
+		report.append("Expected HTTP status: ").append(expectedStatus);
+		if (expectedStatus != 200) {
+			report.append(" (").append(expectedStatusMessage(expectedStatus)).append(')');
+		}
+		report.append('\n');
 		try {
 			HttpResponse<String> response = callService.call(
 					endpoint,
@@ -178,6 +184,7 @@ public class EndpointExecutionService {
 			expected = "DENIED (no credentials)";
 			appendObject(report, object, expected);
 		}
+		report.append("Expected HTTP status: 407 (não há autenticação)\n");
 		try {
 			HttpResponse<String> response = callService.callWithoutAuthentication(
 					endpoint, baseUrl, pathParameters, queryParameters, null, null);
@@ -200,6 +207,25 @@ public class EndpointExecutionService {
 			return "ALLOWED (shared with user)";
 		}
 		return "DENIED (not owner)";
+	}
+
+	private int expectedHttpStatus(Endpoint endpoint, AuthenticationUser user, ObjectInstance object) {
+		if (!user.roles().containsAll(endpoint.getRequiredRoles())) {
+			return 401;
+		}
+		if (object != null && !object.hasAccess(user.username())) {
+			return 403;
+		}
+		return 200;
+	}
+
+	private String expectedStatusMessage(int status) {
+		return switch (status) {
+			case 401 -> "não autorizado a funcionalidade";
+			case 403 -> "não tem permissão de acessar o recurso";
+			case 407 -> "não há autenticação";
+			default -> throw new IllegalArgumentException("Unexpected expected HTTP status: " + status);
+		};
 	}
 
 	private void appendEndpoint(StringBuilder report, Endpoint endpoint) {

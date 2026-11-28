@@ -91,8 +91,12 @@ if [[ "$health_status" != "healthy" ]]; then
 fi
 
 docker exec -i "$POSTGRES_CONTAINER_NAME" \
-  psql --set ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
-  < "$SCRIPT_DIR/database/base-objects.sql"
+  psql --set ON_ERROR_STOP=1 \
+  --set="user_username=$KEYCLOAK_USER_USERNAME" \
+  --set="admin_username=$KEYCLOAK_TEST_ADMIN_USERNAME" \
+  --set="notuser_username=$KEYCLOAK_NOTUSER_USERNAME" \
+  --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
+  --file="$SCRIPT_DIR/database/base-objects.sql"
 
 docker run --detach \
   --name "$KEYCLOAK_CONTAINER_NAME" \

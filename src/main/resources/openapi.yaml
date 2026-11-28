@@ -3,7 +3,8 @@ info:
   title: Secure API
   version: 1.0.0
   description: |
-    Documentation for secure-api. GET /object/{id} requires the objectrole role.
+    Documentation for secure-api. GET /object/{id} requires the objectrole role
+    and the caller to own the object or be above its owner in the user hierarchy.
 servers:
   - url: /
 paths:
@@ -12,8 +13,10 @@ paths:
       summary: Get an object by ID
       description: |
         Retrieves an object using its numeric ID. Requires a valid Keycloak
-        bearer token with the objectrole role.
+        bearer token with the objectrole role. The caller must own the object or
+        be above its owner in the user hierarchy.
       operationId: getObjectById
+      x-required-roles: [objectrole]
       security:
         - bearerAuth: []
       parameters:
@@ -38,9 +41,11 @@ paths:
         '400':
           description: The path ID is not a valid 64-bit integer.
         '401':
-          description: A valid bearer token is required.
+          description: não autorizado a funcionalidade
         '403':
-          description: The token does not have the objectrole role.
+          description: não tem permissão de acessar o recurso
+        '407':
+          description: não há autenticação
         '404':
           description: No object exists with the requested ID.
 components:
