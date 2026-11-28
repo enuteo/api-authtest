@@ -12,28 +12,40 @@ POSTGRES_USER="${POSTGRES_USER:-keycloak}"
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-admin}"
 KEYCLOAK_ADMIN_USERNAME="${KEYCLOAK_ADMIN_USERNAME:-master}"
 KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
-KEYCLOAK_USER_USERNAME="${KEYCLOAK_USER_USERNAME:-user}"
-KEYCLOAK_USER_PASSWORD="${KEYCLOAK_USER_PASSWORD:-userpass}"
-KEYCLOAK_TEST_ADMIN_USERNAME="${KEYCLOAK_TEST_ADMIN_USERNAME:-admin}"
-KEYCLOAK_TEST_ADMIN_PASSWORD="${KEYCLOAK_TEST_ADMIN_PASSWORD:-adminpass}"
-KEYCLOAK_NOTUSER_USERNAME="${KEYCLOAK_NOTUSER_USERNAME:-notuser}"
-KEYCLOAK_NOTUSER_PASSWORD="${KEYCLOAK_NOTUSER_PASSWORD:-notuserpass}"
+AUTHTEST_ANA_USERNAME="${AUTHTEST_ANA_USERNAME:-ana}"
+AUTHTEST_ANA_PASSWORD="${AUTHTEST_ANA_PASSWORD:-anapass}"
+AUTHTEST_BERNARDO_USERNAME="${AUTHTEST_BERNARDO_USERNAME:-bernardo}"
+AUTHTEST_BERNARDO_PASSWORD="${AUTHTEST_BERNARDO_PASSWORD:-bernardopass}"
+AUTHTEST_CLARICE_USERNAME="${AUTHTEST_CLARICE_USERNAME:-clarice}"
+AUTHTEST_CLARICE_PASSWORD="${AUTHTEST_CLARICE_PASSWORD:-claricepass}"
+AUTHTEST_DAVI_USERNAME="${AUTHTEST_DAVI_USERNAME:-davi}"
+AUTHTEST_DAVI_PASSWORD="${AUTHTEST_DAVI_PASSWORD:-davipass}"
+AUTHTEST_ESTER_USERNAME="${AUTHTEST_ESTER_USERNAME:-ester}"
+AUTHTEST_ESTER_PASSWORD="${AUTHTEST_ESTER_PASSWORD:-esterpass}"
+AUTHTEST_GABRIEL_USERNAME="${AUTHTEST_GABRIEL_USERNAME:-gabriel}"
+AUTHTEST_GABRIEL_PASSWORD="${AUTHTEST_GABRIEL_PASSWORD:-gabrielpass}"
 KEYCLOAK_REALM="${KEYCLOAK_REALM:-authtest}"
 KEYCLOAK_PORT="${KEYCLOAK_PORT:-8080}"
 KEYCLOAK_MANAGEMENT_PORT="${KEYCLOAK_MANAGEMENT_PORT:-9000}"
-KEYCLOAK_TEST_ADMIN_PASSWORD="${KEYCLOAK_TEST_ADMIN_PASSWORD:-adminpass}"
-KEYCLOAK_NOTUSER_PASSWORD="${KEYCLOAK_NOTUSER_PASSWORD:-notuserpass}"
 
 : "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before running this script}"
 : "${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD before running this script}"
-: "${KEYCLOAK_USER_PASSWORD:?Set KEYCLOAK_USER_PASSWORD before running this script}"
-
-if [[ "$KEYCLOAK_USER_USERNAME" == "$KEYCLOAK_TEST_ADMIN_USERNAME" \
-  || "$KEYCLOAK_USER_USERNAME" == "$KEYCLOAK_NOTUSER_USERNAME" \
-  || "$KEYCLOAK_TEST_ADMIN_USERNAME" == "$KEYCLOAK_NOTUSER_USERNAME" ]]; then
-  echo "The Keycloak test users must have different usernames." >&2
-  exit 1
-fi
+test_usernames=(
+  "$AUTHTEST_ANA_USERNAME"
+  "$AUTHTEST_BERNARDO_USERNAME"
+  "$AUTHTEST_CLARICE_USERNAME"
+  "$AUTHTEST_DAVI_USERNAME"
+  "$AUTHTEST_ESTER_USERNAME"
+  "$AUTHTEST_GABRIEL_USERNAME"
+)
+for ((index = 0; index < ${#test_usernames[@]}; index++)); do
+  for ((other = index + 1; other < ${#test_usernames[@]}; other++)); do
+    if [[ "${test_usernames[index]}" == "${test_usernames[other]}" ]]; then
+      echo "The Keycloak test users must have different usernames." >&2
+      exit 1
+    fi
+  done
+done
 
 for command in docker curl; do
   if ! command -v "$command" >/dev/null 2>&1; then
@@ -92,9 +104,12 @@ fi
 
 docker exec -i "$POSTGRES_CONTAINER_NAME" \
   psql --set ON_ERROR_STOP=1 \
-  --set="user_username=$KEYCLOAK_USER_USERNAME" \
-  --set="admin_username=$KEYCLOAK_TEST_ADMIN_USERNAME" \
-  --set="notuser_username=$KEYCLOAK_NOTUSER_USERNAME" \
+  --set="ana_username=$AUTHTEST_ANA_USERNAME" \
+  --set="bernardo_username=$AUTHTEST_BERNARDO_USERNAME" \
+  --set="clarice_username=$AUTHTEST_CLARICE_USERNAME" \
+  --set="davi_username=$AUTHTEST_DAVI_USERNAME" \
+  --set="ester_username=$AUTHTEST_ESTER_USERNAME" \
+  --set="gabriel_username=$AUTHTEST_GABRIEL_USERNAME" \
   --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" \
   --file="$SCRIPT_DIR/database/base-objects.sql"
 
@@ -148,7 +163,7 @@ docker exec "$KEYCLOAK_CONTAINER_NAME" \
   -s "realm=${KEYCLOAK_REALM}" \
   -s enabled=true >/dev/null
 
-for role in user admin objectrole; do
+for role in veiculo.get; do
   docker exec "$KEYCLOAK_CONTAINER_NAME" \
     /opt/keycloak/bin/kcadm.sh create roles \
     -r "$KEYCLOAK_REALM" \
@@ -189,44 +204,23 @@ create_test_user() {
   done
 }
 
-create_test_user "$KEYCLOAK_USER_USERNAME" "$KEYCLOAK_USER_PASSWORD" \
-  user@example.test Test User user objectrole
-create_test_user "$KEYCLOAK_TEST_ADMIN_USERNAME" "$KEYCLOAK_TEST_ADMIN_PASSWORD" \
-  admin@example.test Test Admin admin objectrole
-create_test_user "$KEYCLOAK_NOTUSER_USERNAME" "$KEYCLOAK_NOTUSER_PASSWORD" \
-  notuser@example.test Test "No Roles"
-
-notuser_id="$(docker exec "$KEYCLOAK_CONTAINER_NAME" \
-  /opt/keycloak/bin/kcadm.sh get users \
-  -r "$KEYCLOAK_REALM" \
-  -q "username=$KEYCLOAK_NOTUSER_USERNAME" \
-  -q exact=true \
-  --fields id \
-  --format csv \
-  --noquotes)"
-notuser_realm_roles="$(docker exec "$KEYCLOAK_CONTAINER_NAME" \
-  /opt/keycloak/bin/kcadm.sh get "users/$notuser_id/role-mappings/realm" \
-  -r "$KEYCLOAK_REALM" \
-  --fields name \
-  --format csv \
-  --noquotes)"
-default_realm_role="default-roles-$KEYCLOAK_REALM"
-case $'\n'"$notuser_realm_roles"$'\n' in
-  *$'\n'"$default_realm_role"$'\n'*)
-    docker exec "$KEYCLOAK_CONTAINER_NAME" \
-      /opt/keycloak/bin/kcadm.sh remove-roles \
-      -r "$KEYCLOAK_REALM" \
-      --uid "$notuser_id" \
-      --rolename "$default_realm_role" >/dev/null
-    ;;
-esac
+create_test_user "$AUTHTEST_ANA_USERNAME" "$AUTHTEST_ANA_PASSWORD" \
+  ana@example.test Ana User veiculo.get
+create_test_user "$AUTHTEST_BERNARDO_USERNAME" "$AUTHTEST_BERNARDO_PASSWORD" \
+  bernardo@example.test Bernardo User veiculo.get
+create_test_user "$AUTHTEST_CLARICE_USERNAME" "$AUTHTEST_CLARICE_PASSWORD" \
+  clarice@example.test Clarice User veiculo.get
+create_test_user "$AUTHTEST_DAVI_USERNAME" "$AUTHTEST_DAVI_PASSWORD" \
+  davi@example.test Davi User veiculo.get
+create_test_user "$AUTHTEST_ESTER_USERNAME" "$AUTHTEST_ESTER_PASSWORD" \
+  ester@example.test Ester User veiculo.get
+create_test_user "$AUTHTEST_GABRIEL_USERNAME" "$AUTHTEST_GABRIEL_PASSWORD" \
+  gabriel@example.test Gabriel User veiculo.get
 
 printf 'Keycloak is ready at http://localhost:%s\n' "$KEYCLOAK_PORT"
 printf 'Admin user: %s (realm: master)\n' "$KEYCLOAK_ADMIN_USERNAME"
-printf 'Test user: %s (roles: user, objectrole; realm: %s)\n' "$KEYCLOAK_USER_USERNAME" "$KEYCLOAK_REALM"
-printf 'Test admin: %s (roles: admin, objectrole; realm: %s)\n' \
-  "$KEYCLOAK_TEST_ADMIN_USERNAME" "$KEYCLOAK_REALM"
-printf 'Roleless test user: %s (no application roles; realm: %s)\n' \
-  "$KEYCLOAK_NOTUSER_USERNAME" "$KEYCLOAK_REALM"
+printf 'Test users: %s, %s, %s, %s, %s, %s (role: veiculo.get; realm: %s)\n' \
+  "${test_usernames[0]}" "${test_usernames[1]}" "${test_usernames[2]}" \
+  "${test_usernames[3]}" "${test_usernames[4]}" "${test_usernames[5]}" "$KEYCLOAK_REALM"
 printf 'PostgreSQL container: %s (database: %s, user: %s)\n' \
   "$POSTGRES_CONTAINER_NAME" "$POSTGRES_DB" "$POSTGRES_USER"

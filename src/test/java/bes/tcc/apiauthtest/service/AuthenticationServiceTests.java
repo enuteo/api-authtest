@@ -50,7 +50,7 @@ class AuthenticationServiceTests {
 					: "{\"error\":\"login failed\"}";
 			writeResponse(exchange, status, response);
 		});
-		server.createContext("/object", exchange -> {
+		server.createContext("/veiculo", exchange -> {
 			requestPaths.add(exchange.getRequestURI().getPath());
 			String authorization = exchange.getRequestHeaders().getFirst("Authorization");
 			if (authorization == null) {
@@ -61,7 +61,8 @@ class AuthenticationServiceTests {
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
 			int status = authorization == null ? 407 : authenticatedRequestStatus.get();
 			writeResponse(exchange, status,
-					authorization == null ? "{\"error\":\"unauthorized\"}" : "{\"id\":1}");
+					authorization == null ? "{\"error\":\"unauthorized\"}"
+							: "{\"id\":1,\"placa\":\"ABC1D23\",\"modelo\":\"Fiat Uno\",\"cor\":\"Branco\"}");
 		});
 		server.start();
 	}
@@ -84,16 +85,16 @@ class AuthenticationServiceTests {
 				  users:
 				    - username: yaml-user
 				      password: "${AUTHTEST_USER_PASSWORD}"
-				      roles: [user, objectrole]
-				      objects: [1, 2]
+				      roles: [user, veiculo.get]
+				      objects: [ABC1D23, XYZ9B87]
 				    - username: yaml-admin
 				      password: "${AUTHTEST_ADMIN_PASSWORD}"
-				      roles: [admin, objectrole]
-				      objects: [2]
+				      roles: [admin, veiculo.get]
+				      objects: [XYZ9B87]
 				    - username: yaml-notuser
 				      password: "${AUTHTEST_NOTUSER_PASSWORD}"
 				      roles: []
-				      objects: [3]
+				      objects: [DEF3G45]
 				""";
 		AuthenticationConfigService configService = new AuthenticationConfigService(
 				new ByteArrayResource(usersYaml.getBytes(StandardCharsets.UTF_8)), environment);
@@ -101,29 +102,32 @@ class AuthenticationServiceTests {
 		EndpointExecutionService executionService = new EndpointExecutionService(
 				new AuthenticationService(), new CallService());
 		List<Endpoint> endpoints = List.of(
-				new Endpoint("/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole")),
-				new Endpoint("/object/{id}", "GET", "getObjectById", "Get another object", List.of("objectrole")));
+				new Endpoint("/veiculo/{placa}", "GET", "findVehicleByPlate", "Get vehicle", List.of("veiculo.get")),
+				new Endpoint("/veiculo/{placa}", "GET", "findVehicleByPlate", "Get another vehicle", List.of("veiculo.get")));
 
 		ExecutionResult executionResult = executionService.executeWithResult(
 				config,
 				endpoints,
 				"http://localhost:" + server.getAddress().getPort(),
-				Map.of("id", "1"),
+				Map.of("placa", "ABC1D23"),
 				tempDir.resolve("authtest-report.txt"));
 		Path reportPath = executionResult.reportPath();
 
 		assertEquals(List.of(
-				new AuthenticationUser("yaml-user", "user-password", List.of("user", "objectrole"), List.of(1L, 2L)),
-				new AuthenticationUser("yaml-admin", "admin-password", List.of("admin", "objectrole"), List.of(2L)),
-				new AuthenticationUser("yaml-notuser", "notuser-password", List.of(), List.of(3L))),
+				new AuthenticationUser("yaml-user", "user-password", List.of("user", "veiculo.get"),
+						List.of("ABC1D23", "XYZ9B87")),
+				new AuthenticationUser("yaml-admin", "admin-password", List.of("admin", "veiculo.get"),
+						List.of("XYZ9B87")),
+				new AuthenticationUser("yaml-notuser", "notuser-password", List.of(), List.of("DEF3G45"))),
 				config.users());
 		assertEquals(3, loginBodies.size());
 		assertTrue(loginBodies.get(2).contains("\"yaml-notuser\""));
 		assertEquals(8, authorizationHeaders.size());
 		assertEquals(2, anonymousAuthorizationHeaders.size());
 		assertTrue(anonymousAuthorizationHeaders.stream().allMatch("<none>"::equals));
-		assertEquals(List.of("/object/1", "/object/2", "/object/1", "/object/2",
-				"/object/2", "/object/2", "/object/3", "/object/3", "/object/1", "/object/1"),
+		assertEquals(List.of("/veiculo/ABC1D23", "/veiculo/XYZ9B87", "/veiculo/ABC1D23", "/veiculo/XYZ9B87",
+				"/veiculo/XYZ9B87", "/veiculo/XYZ9B87", "/veiculo/DEF3G45", "/veiculo/DEF3G45",
+				"/veiculo/ABC1D23", "/veiculo/ABC1D23"),
 				requestPaths);
 
 		assertTrue(reportPath.getFileName().toString()
@@ -136,14 +140,15 @@ class AuthenticationServiceTests {
 		assertTrue(report.contains("Expected HTTP status: 401 (não autorizado a funcionalidade)"));
 		assertTrue(report.contains("Expected HTTP status: 407 (não há autenticação)"));
 		assertTrue(report.contains("User: yaml-user"));
-		assertTrue(report.contains("Roles: user, objectrole"));
+		assertTrue(report.contains("Roles: user, veiculo.get"));
 		assertTrue(report.contains("User: yaml-notuser"));
 		assertTrue(report.contains("Roles: \n"));
-		assertTrue(report.contains("Objects: [1, 2]"));
+		assertTrue(report.contains("Objects: [ABC1D23, XYZ9B87]"));
 		assertTrue(report.contains("User: (unauthenticated)"));
 		assertTrue(report.contains("Authentication: not attempted; no bearer token sent"));
-		assertTrue(report.contains("Endpoint: GET /object/{id}"));
-		assertTrue(report.contains("{\"id\":1}"));
+		assertTrue(report.contains("Endpoint: GET /veiculo/{placa}"));
+		assertTrue(report.contains(
+				"{\"id\":1,\"placa\":\"ABC1D23\",\"modelo\":\"Fiat Uno\",\"cor\":\"Branco\"}"));
 		assertTrue(report.contains("{\"error\":\"unauthorized\"}"));
 		assertTrue(report.contains("content-type: application/json"));
 		assertTrue(executionResult.failed());
@@ -152,17 +157,18 @@ class AuthenticationServiceTests {
 				.matches("authtest-fails-\\d{8}T\\d{6}\\.\\d{3}\\.txt"));
 		String failureReport = Files.readString(failureReportPath);
 		assertTrue(failureReport.contains("User: yaml-notuser"));
-		assertTrue(failureReport.contains("Endpoint: GET /object/{id}"));
+		assertTrue(failureReport.contains("Endpoint: GET /veiculo/{placa}"));
 		assertTrue(failureReport.contains("Expected HTTP status: 401"));
 		assertTrue(failureReport.contains("Actual HTTP status: 200"));
 		assertTrue(failureReport.contains("Authorization:"));
-		assertTrue(failureReport.contains("{\"id\":1}"));
+		assertTrue(failureReport.contains(
+				"{\"id\":1,\"placa\":\"ABC1D23\",\"modelo\":\"Fiat Uno\",\"cor\":\"Branco\"}"));
 
 		Path secondReport = executionService.execute(
 				config,
 				endpoints,
 				"http://localhost:" + server.getAddress().getPort(),
-				Map.of("id", "1"),
+				Map.of("placa", "ABC1D23"),
 				tempDir.resolve("authtest-report.txt"));
 		assertTrue(!reportPath.equals(secondReport));
 		try (var reportFiles = Files.list(tempDir)) {
@@ -175,7 +181,7 @@ class AuthenticationServiceTests {
 		authenticatedRequestStatus.set(403);
 		AuthenticationConfig config = singleUserConfig();
 		Endpoint endpoint = new Endpoint(
-				"/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole"));
+				"/veiculo/{placa}", "GET", "findVehicleByPlate", "Get vehicle", List.of("veiculo.get"));
 		EndpointExecutionService executionService = new EndpointExecutionService(
 				new AuthenticationService(), new CallService());
 
@@ -183,7 +189,7 @@ class AuthenticationServiceTests {
 				config,
 				List.of(endpoint),
 				baseUrl(),
-				Map.of("id", "1"),
+				Map.of("placa", "ABC1D23"),
 				tempDir.resolve("authtest-report.txt"));
 
 		assertTrue(result.failed());
@@ -191,7 +197,8 @@ class AuthenticationServiceTests {
 		assertTrue(failureReport.contains("Expected HTTP status: 200"));
 		assertTrue(failureReport.contains("Actual HTTP status: 403"));
 		assertTrue(failureReport.contains("Authorization:"));
-		assertTrue(failureReport.contains("{\"id\":1}"));
+		assertTrue(failureReport.contains(
+				"{\"id\":1,\"placa\":\"ABC1D23\",\"modelo\":\"Fiat Uno\",\"cor\":\"Branco\"}"));
 	}
 
 	@Test
@@ -199,7 +206,7 @@ class AuthenticationServiceTests {
 		authenticatedRequestStatus.set(503);
 		AuthenticationConfig config = singleUserConfig();
 		Endpoint endpoint = new Endpoint(
-				"/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole"));
+				"/veiculo/{placa}", "GET", "findVehicleByPlate", "Get vehicle", List.of("veiculo.get"));
 		EndpointExecutionService executionService = new EndpointExecutionService(
 				new AuthenticationService(), new CallService());
 
@@ -207,13 +214,13 @@ class AuthenticationServiceTests {
 				config,
 				List.of(endpoint),
 				baseUrl(),
-				Map.of("id", "1"),
+				Map.of("placa", "ABC1D23"),
 				tempDir.resolve("authtest-report.txt"));
 
 		assertTrue(result.failed());
 		String failureReport = Files.readString(result.failureReportPath().orElseThrow());
 		assertTrue(failureReport.contains("Actual HTTP status: 503"));
-		assertTrue(failureReport.contains("Endpoint: GET /object/{id}"));
+		assertTrue(failureReport.contains("Endpoint: GET /veiculo/{placa}"));
 	}
 
 	@Test
@@ -227,7 +234,7 @@ class AuthenticationServiceTests {
 				config,
 				List.of(),
 				baseUrl(),
-				Map.of("id", "1"),
+				Map.of("placa", "ABC1D23"),
 				tempDir.resolve("authtest-report.txt"));
 
 		assertTrue(result.failed());
@@ -245,9 +252,9 @@ class AuthenticationServiceTests {
 	@Test
 	void refusesToCallApiWithoutBearerTokenThroughAuthenticatedCall() {
 		assertThrows(IllegalArgumentException.class, () -> new CallService().call(
-				new Endpoint("/object/{id}", "GET", "getObjectById", "Get object"),
+				new Endpoint("/veiculo/{placa}", "GET", "findVehicleByPlate", "Get vehicle"),
 				"http://localhost:" + server.getAddress().getPort(),
-				Map.of("id", "1"),
+				Map.of("placa", "ABC1D23"),
 				null,
 				null,
 				null,
@@ -259,13 +266,13 @@ class AuthenticationServiceTests {
 		List<Endpoint> parsedEndpoints = new EndpointService().readEndpoints(new ByteArrayResource("""
 				openapi: 3.0.3
 				paths:
-				  /object/{id}:
+				  /veiculo/{placa}:
 				    get:
-				      operationId: getObjectById
-				      x-required-roles: [objectrole]
+				      operationId: findVehicleByPlate
+				      x-required-roles: [veiculo.get]
 				""".getBytes(StandardCharsets.UTF_8)));
 
-		assertEquals(List.of("objectrole"), parsedEndpoints.getFirst().getRequiredRoles());
+		assertEquals(List.of("veiculo.get"), parsedEndpoints.getFirst().getRequiredRoles());
 	}
 
 	private static void writeResponse(
@@ -281,7 +288,7 @@ class AuthenticationServiceTests {
 		return new AuthenticationConfig(
 				"http://localhost:" + server.getAddress().getPort() + "/auth/login",
 				List.of(new AuthenticationUser(
-						"test-user", "test-password", List.of("objectrole"), List.of(1L))));
+						"test-user", "test-password", List.of("veiculo.get"), List.of("ABC1D23"))));
 	}
 
 	private String baseUrl() {

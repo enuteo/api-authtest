@@ -3,9 +3,7 @@
   "enabled": true,
   "roles": {
     "realm": [
-      { "name": "user" },
-      { "name": "admin" },
-      { "name": "objectrole" }
+      { "name": "veiculo.get" }
     ]
   },
   "clients": [
@@ -25,34 +23,64 @@
   ],
   "users": [
     {
-      "username": "user",
-      "email": "user@example.test",
-      "firstName": "Test",
+      "username": "ana",
+      "email": "ana@example.test",
+      "firstName": "Ana",
       "lastName": "User",
       "emailVerified": true,
       "enabled": true,
       "requiredActions": [],
-      "realmRoles": ["user", "objectrole"]
+      "realmRoles": ["veiculo.get"]
     },
     {
-      "username": "admin",
-      "email": "admin@example.test",
-      "firstName": "Test",
-      "lastName": "Admin",
+      "username": "bernardo",
+      "email": "bernardo@example.test",
+      "firstName": "Bernardo",
+      "lastName": "User",
       "emailVerified": true,
       "enabled": true,
       "requiredActions": [],
-      "realmRoles": ["admin", "objectrole"]
+      "realmRoles": ["veiculo.get"]
     },
     {
-      "username": "notuser",
-      "email": "notuser@example.test",
-      "firstName": "Test",
-      "lastName": "No Roles",
+      "username": "clarice",
+      "email": "clarice@example.test",
+      "firstName": "Clarice",
+      "lastName": "User",
       "emailVerified": true,
       "enabled": true,
       "requiredActions": [],
-      "realmRoles": []
+      "realmRoles": ["veiculo.get"]
+    },
+    {
+      "username": "davi",
+      "email": "davi@example.test",
+      "firstName": "Davi",
+      "lastName": "User",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "realmRoles": ["veiculo.get"]
+    },
+    {
+      "username": "ester",
+      "email": "ester@example.test",
+      "firstName": "Ester",
+      "lastName": "User",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "realmRoles": ["veiculo.get"]
+    },
+    {
+      "username": "gabriel",
+      "email": "gabriel@example.test",
+      "firstName": "Gabriel",
+      "lastName": "User",
+      "emailVerified": true,
+      "enabled": true,
+      "requiredActions": [],
+      "realmRoles": ["veiculo.get"]
     }
   ]
 }

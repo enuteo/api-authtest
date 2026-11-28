@@ -54,7 +54,7 @@ public class AuthenticationConfigService {
 			String username = resolve(user, "username");
 			String password = resolve(user, "password");
 			List<String> roles = readRoles(user.get("roles"), username);
-			List<Long> objects = readObjects(user.get("objects"), username);
+			List<String> objects = readObjects(user.get("objects"), username);
 			if (!usernames.add(username)) {
 				throw new IllegalArgumentException("Duplicate authentication username: " + username);
 			}
@@ -89,26 +89,32 @@ public class AuthenticationConfigService {
 		return List.copyOf(roles);
 	}
 
-	private List<Long> readObjects(Object value, String username) {
+	private List<String> readObjects(Object value, String username) {
 		if (!(value instanceof List<?> entries)) {
 			throw new IllegalArgumentException("Objects for user '" + username + "' must be a list.");
 		}
-		List<Long> objects = new ArrayList<>();
+		List<String> objects = new ArrayList<>();
 		for (Object entry : entries) {
-			if (!(entry instanceof Number number)) {
-				throw new IllegalArgumentException("Objects for user '" + username + "' must be positive integers.");
+			if (entry instanceof String object && !object.isBlank()) {
+				objects.add(object);
+				continue;
 			}
-			long id;
-			try {
-				id = Long.parseLong(number.toString());
-			} catch (NumberFormatException exception) {
-				throw new IllegalArgumentException(
-						"Objects for user '" + username + "' must be positive integers.", exception);
+			if (entry instanceof Number number) {
+				long id;
+				try {
+					id = Long.parseLong(number.toString());
+				} catch (NumberFormatException exception) {
+					throw new IllegalArgumentException(
+							"Objects for user '" + username + "' must be non-empty strings or positive integers.",
+							exception);
+				}
+				if (id > 0) {
+					objects.add(Long.toString(id));
+					continue;
+				}
 			}
-			if (id <= 0) {
-				throw new IllegalArgumentException("Objects for user '" + username + "' must be positive integers.");
-			}
-			objects.add(id);
+			throw new IllegalArgumentException(
+					"Objects for user '" + username + "' must be non-empty strings or positive integers.");
 		}
 		return List.copyOf(objects);
 	}

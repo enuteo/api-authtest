@@ -32,11 +32,17 @@ services:
       - -v
       - ON_ERROR_STOP=1
       - -v
-      - user_username=${AUTHTEST_USER_USERNAME:-user}
+      - ana_username=${AUTHTEST_ANA_USERNAME:-ana}
       - -v
-      - admin_username=${AUTHTEST_ADMIN_USERNAME:-admin}
+      - bernardo_username=${AUTHTEST_BERNARDO_USERNAME:-bernardo}
       - -v
-      - notuser_username=${AUTHTEST_NOTUSER_USERNAME:-notuser}
+      - clarice_username=${AUTHTEST_CLARICE_USERNAME:-clarice}
+      - -v
+      - davi_username=${AUTHTEST_DAVI_USERNAME:-davi}
+      - -v
+      - ester_username=${AUTHTEST_ESTER_USERNAME:-ester}
+      - -v
+      - gabriel_username=${AUTHTEST_GABRIEL_USERNAME:-gabriel}
       - -f
       - /base-objects.sql
 
@@ -69,12 +75,18 @@ services:
       KEYCLOAK_REALM: authtest
       KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-master}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admpass}
-      KEYCLOAK_USER_USERNAME: ${AUTHTEST_USER_USERNAME:-user}
-      KEYCLOAK_USER_PASSWORD: ${AUTHTEST_USER_PASSWORD:-userpass}
-      KEYCLOAK_TEST_ADMIN_USERNAME: ${AUTHTEST_ADMIN_USERNAME:-admin}
-      KEYCLOAK_TEST_ADMIN_PASSWORD: ${AUTHTEST_ADMIN_PASSWORD:-adminpass}
-      KEYCLOAK_NOTUSER_USERNAME: ${AUTHTEST_NOTUSER_USERNAME:-notuser}
-      KEYCLOAK_NOTUSER_PASSWORD: ${AUTHTEST_NOTUSER_PASSWORD:-notuserpass}
+      AUTHTEST_ANA_USERNAME: ${AUTHTEST_ANA_USERNAME:-ana}
+      AUTHTEST_ANA_PASSWORD: ${AUTHTEST_ANA_PASSWORD:-anapass}
+      AUTHTEST_BERNARDO_USERNAME: ${AUTHTEST_BERNARDO_USERNAME:-bernardo}
+      AUTHTEST_BERNARDO_PASSWORD: ${AUTHTEST_BERNARDO_PASSWORD:-bernardopass}
+      AUTHTEST_CLARICE_USERNAME: ${AUTHTEST_CLARICE_USERNAME:-clarice}
+      AUTHTEST_CLARICE_PASSWORD: ${AUTHTEST_CLARICE_PASSWORD:-claricepass}
+      AUTHTEST_DAVI_USERNAME: ${AUTHTEST_DAVI_USERNAME:-davi}
+      AUTHTEST_DAVI_PASSWORD: ${AUTHTEST_DAVI_PASSWORD:-davipass}
+      AUTHTEST_ESTER_USERNAME: ${AUTHTEST_ESTER_USERNAME:-ester}
+      AUTHTEST_ESTER_PASSWORD: ${AUTHTEST_ESTER_PASSWORD:-esterpass}
+      AUTHTEST_GABRIEL_USERNAME: ${AUTHTEST_GABRIEL_USERNAME:-gabriel}
+      AUTHTEST_GABRIEL_PASSWORD: ${AUTHTEST_GABRIEL_PASSWORD:-gabrielpass}
     volumes:
       - ../provision-keycloak-users.sh:/opt/keycloak-provision/provision-keycloak-users.sh:ro
     depends_on:

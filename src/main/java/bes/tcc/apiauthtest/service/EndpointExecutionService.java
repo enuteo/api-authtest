@@ -7,6 +7,7 @@ import bes.tcc.apiauthtest.dto.ObjectAccessConfig;
 import bes.tcc.apiauthtest.dto.ObjectAccessRule;
 import bes.tcc.apiauthtest.dto.ObjectInstance;
 import bes.tcc.apiauthtest.dto.TokenResponse;
+import bes.tcc.apiauthtest.util.RequestUtils;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -168,7 +169,7 @@ public class EndpointExecutionService {
 			ObjectInstance object,
 			StringBuilder failures) throws IOException, InterruptedException {
 		appendEndpoint(report, endpoint);
-		if (object == null && endpoint.getUrl().contains("{id}")) {
+		if (object == null && RequestUtils.PATH_PARAMETER.matcher(endpoint.getUrl()).find()) {
 			report.append("Objects: ").append(user.objects()).append('\n');
 		}
 		String expected = null;
@@ -384,14 +385,19 @@ public class EndpointExecutionService {
 	}
 
 	private List<Map<String, String>> pathParametersForUser(
-			Endpoint endpoint, Map<String, String> defaults, List<Long> objectIds) {
-		if (!endpoint.getUrl().contains("{id}")) {
+			Endpoint endpoint, Map<String, String> defaults, List<String> objectValues) {
+		var matcher = RequestUtils.PATH_PARAMETER.matcher(endpoint.getUrl());
+		if (!matcher.find()) {
+			return List.of(defaults);
+		}
+		String parameterName = matcher.group(1);
+		if (matcher.find()) {
 			return List.of(defaults);
 		}
 		List<Map<String, String>> parameters = new ArrayList<>();
-		for (Long objectId : objectIds) {
+		for (String objectValue : objectValues) {
 			Map<String, String> values = new HashMap<>(defaults);
-			values.put("id", objectId.toString());
+			values.put(parameterName, objectValue);
 			parameters.add(Map.copyOf(values));
 		}
 		return parameters;

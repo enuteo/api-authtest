@@ -86,7 +86,8 @@ public class ObjectAccessConfigService {
 		String[] parts = operation.trim().split("\\s+", 2);
 		if (parts.length != 2 || !parts[1].startsWith("/")) {
 			throw new IllegalArgumentException(
-					"Operation '" + operation + "' must be in the format 'METHOD /path', e.g. 'GET /object/{id}'.");
+					"Operation '" + operation
+							+ "' must be in the format 'METHOD /path', e.g. 'GET /veiculo/{placa}'.");
 		}
 		String method = parts[0].toUpperCase(Locale.ROOT);
 		String path = parts[1];

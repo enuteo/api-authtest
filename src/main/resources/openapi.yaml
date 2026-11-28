@@ -3,43 +3,44 @@ info:
   title: Secure API
   version: 1.0.0
   description: |
-    Documentation for secure-api. GET /object/{id} requires the objectrole role
-    and an explicit READ permission for the requested resource.
+    Documentation for secure-api. GET /veiculo/{placa} requires the veiculo.get
+    role and an explicit READ permission for the requested vehicle.
 servers:
   - url: /
 paths:
-  /object/{id}:
+  /veiculo/{placa}:
     get:
-      summary: Get an object by ID
+      summary: Get a vehicle by license plate
       description: |
-        Retrieves an object using its numeric ID. Requires a valid Keycloak
-        bearer token with the objectrole role and an explicit READ permission
-        for the requested resource.
-      operationId: getObjectById
-      x-required-roles: [objectrole]
+        Retrieves a vehicle using its license plate. Requires a valid Keycloak
+        bearer token with the veiculo.get role and an explicit READ permission
+        for the requested vehicle.
+      operationId: findVehicleByPlate
+      x-required-roles: [veiculo.get]
       security:
         - bearerAuth: []
       parameters:
-        - name: id
+        - name: placa
           in: path
           required: true
-          description: Numeric ID supplied to the endpoint.
+          description: Vehicle license plate supplied to the endpoint.
           schema:
-            type: integer
-            format: int64
-          example: 1
+            type: string
+          example: ABC1D23
       responses:
         '200':
-          description: Object returned successfully.
+          description: Vehicle returned successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MyObject'
+                $ref: '#/components/schemas/Vehicle'
               example:
                 id: 1
-                name: First object
+                placa: ABC1D23
+                modelo: Fiat Uno
+                cor: Branco
         '400':
-          description: The path ID is not a valid 64-bit integer.
+          description: The license plate is invalid.
         '401':
           description: não autorizado a funcionalidade
         '403':
@@ -47,7 +48,7 @@ paths:
         '407':
           description: não há autenticação
         '404':
-          description: No object exists with the requested ID.
+          description: No vehicle exists with the requested license plate.
 components:
   securitySchemes:
     bearerAuth:
@@ -55,15 +56,24 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
-    MyObject:
+    Vehicle:
       type: object
+      required: [id, placa, modelo, cor]
       properties:
         id:
           type: integer
           format: int64
-          description: Object identifier.
+          description: Vehicle identifier.
           example: 1
-        name:
+        placa:
           type: string
-          description: Object name stored in base_objects.
-          example: First object
+          description: Vehicle license plate.
+          example: ABC1D23
+        modelo:
+          type: string
+          description: Vehicle model.
+          example: Fiat Uno
+        cor:
+          type: string
+          description: Vehicle color.
+          example: Branco

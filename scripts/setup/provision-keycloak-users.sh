@@ -5,12 +5,18 @@ KEYCLOAK_SERVER="${KEYCLOAK_SERVER:-http://keycloak:8080}"
 KEYCLOAK_REALM="${KEYCLOAK_REALM:-authtest}"
 KEYCLOAK_ADMIN_USERNAME="${KEYCLOAK_ADMIN_USERNAME:-master}"
 KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}"
-KEYCLOAK_USER_USERNAME="${KEYCLOAK_USER_USERNAME:-user}"
-KEYCLOAK_USER_PASSWORD="${KEYCLOAK_USER_PASSWORD:?Set KEYCLOAK_USER_PASSWORD}"
-KEYCLOAK_TEST_ADMIN_USERNAME="${KEYCLOAK_TEST_ADMIN_USERNAME:-admin}"
-KEYCLOAK_TEST_ADMIN_PASSWORD="${KEYCLOAK_TEST_ADMIN_PASSWORD:?Set KEYCLOAK_TEST_ADMIN_PASSWORD}"
-KEYCLOAK_NOTUSER_USERNAME="${KEYCLOAK_NOTUSER_USERNAME:-notuser}"
-KEYCLOAK_NOTUSER_PASSWORD="${KEYCLOAK_NOTUSER_PASSWORD:-notuserpass}"
+AUTHTEST_ANA_USERNAME="${AUTHTEST_ANA_USERNAME:-ana}"
+AUTHTEST_ANA_PASSWORD="${AUTHTEST_ANA_PASSWORD:-anapass}"
+AUTHTEST_BERNARDO_USERNAME="${AUTHTEST_BERNARDO_USERNAME:-bernardo}"
+AUTHTEST_BERNARDO_PASSWORD="${AUTHTEST_BERNARDO_PASSWORD:-bernardopass}"
+AUTHTEST_CLARICE_USERNAME="${AUTHTEST_CLARICE_USERNAME:-clarice}"
+AUTHTEST_CLARICE_PASSWORD="${AUTHTEST_CLARICE_PASSWORD:-claricepass}"
+AUTHTEST_DAVI_USERNAME="${AUTHTEST_DAVI_USERNAME:-davi}"
+AUTHTEST_DAVI_PASSWORD="${AUTHTEST_DAVI_PASSWORD:-davipass}"
+AUTHTEST_ESTER_USERNAME="${AUTHTEST_ESTER_USERNAME:-ester}"
+AUTHTEST_ESTER_PASSWORD="${AUTHTEST_ESTER_PASSWORD:-esterpass}"
+AUTHTEST_GABRIEL_USERNAME="${AUTHTEST_GABRIEL_USERNAME:-gabriel}"
+AUTHTEST_GABRIEL_PASSWORD="${AUTHTEST_GABRIEL_PASSWORD:-gabrielpass}"
 
 authenticated=false
 for ((attempt = 0; attempt < 60; attempt++)); do
@@ -75,35 +81,24 @@ set_test_user_password() {
     -r "$KEYCLOAK_REALM" \
     --username "$username" \
     --new-password "$password" >/dev/null
+
+  /opt/keycloak/bin/kcadm.sh add-roles \
+    -r "$KEYCLOAK_REALM" \
+    --uusername "$username" \
+    --rolename veiculo.get >/dev/null
 }
 
-set_test_user_password "$KEYCLOAK_USER_USERNAME" "$KEYCLOAK_USER_PASSWORD" \
-  user@example.test Test User
-set_test_user_password "$KEYCLOAK_TEST_ADMIN_USERNAME" "$KEYCLOAK_TEST_ADMIN_PASSWORD" \
-  admin@example.test Test Admin
-set_test_user_password "$KEYCLOAK_NOTUSER_USERNAME" "$KEYCLOAK_NOTUSER_PASSWORD" \
-  notuser@example.test Test "No Roles"
+set_test_user_password "$AUTHTEST_ANA_USERNAME" "$AUTHTEST_ANA_PASSWORD" \
+  ana@example.test Ana User
+set_test_user_password "$AUTHTEST_BERNARDO_USERNAME" "$AUTHTEST_BERNARDO_PASSWORD" \
+  bernardo@example.test Bernardo User
+set_test_user_password "$AUTHTEST_CLARICE_USERNAME" "$AUTHTEST_CLARICE_PASSWORD" \
+  clarice@example.test Clarice User
+set_test_user_password "$AUTHTEST_DAVI_USERNAME" "$AUTHTEST_DAVI_PASSWORD" \
+  davi@example.test Davi User
+set_test_user_password "$AUTHTEST_ESTER_USERNAME" "$AUTHTEST_ESTER_PASSWORD" \
+  ester@example.test Ester User
+set_test_user_password "$AUTHTEST_GABRIEL_USERNAME" "$AUTHTEST_GABRIEL_PASSWORD" \
+  gabriel@example.test Gabriel User
 
-user_id=$(/opt/keycloak/bin/kcadm.sh get users \
-  -r "$KEYCLOAK_REALM" \
-  -q "username=$KEYCLOAK_NOTUSER_USERNAME" \
-  -q exact=true \
-  --fields id \
-  --format csv \
-  --noquotes)
-realm_roles=$(/opt/keycloak/bin/kcadm.sh get "users/$user_id/role-mappings/realm" \
-  -r "$KEYCLOAK_REALM" \
-  --fields name \
-  --format csv \
-  --noquotes)
-default_role="default-roles-$KEYCLOAK_REALM"
-case $'\n'"$realm_roles"$'\n' in
-  *$'\n'"$default_role"$'\n'*)
-    /opt/keycloak/bin/kcadm.sh remove-roles \
-      -r "$KEYCLOAK_REALM" \
-      --uid "$user_id" \
-      --rolename "$default_role" >/dev/null
-    ;;
-esac
-
-echo "Keycloak test-user credentials provisioned; '$KEYCLOAK_NOTUSER_USERNAME' has no application roles."
+echo "Keycloak credentials provisioned for the six vehicle-test users."

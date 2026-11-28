@@ -56,8 +56,7 @@ public class ApiAuthtestApplication implements CommandLineRunner {
 	}
 
 	Map<String, String> pathParameters = Map.of(
-		"id", "1",
-		"param2", "value2"
+		"placa", "ABC1D23"
 	);
 
 	@Override

@@ -12,12 +12,12 @@ permissões atribuídas à conta no Keycloak.
 `users.yaml` configura a URL `AUTHTEST_AUTH_URL` (padrão
 `http://localhost:8092/auth/login`, porta publicada do Compose), os usuários e
 suas roles. Dentro do Compose, o serviço `api-authtest` usa a URL interna
-`http://auth-api:8081/auth/login`. As senhas são
-configuráveis pelas variáveis `AUTHTEST_USER_PASSWORD`,
-`AUTHTEST_ADMIN_PASSWORD` e `AUTHTEST_NOTUSER_PASSWORD`. O usuário `notuser`
-não possui roles de aplicação. Depois das execuções autenticadas, o utilitário
-faz também uma chamada a cada endpoint sem token para registrar as respostas
-anônimas. `AUTHTEST_USERS_SPEC` e `AUTHTEST_SPEC` permitem
+`http://auth-api:8081/auth/login`. As senhas são configuráveis pelas variáveis
+`AUTHTEST_ANA_PASSWORD`, `AUTHTEST_BERNARDO_PASSWORD`,
+`AUTHTEST_CLARICE_PASSWORD`, `AUTHTEST_DAVI_PASSWORD`,
+`AUTHTEST_ESTER_PASSWORD` e `AUTHTEST_GABRIEL_PASSWORD`. Depois das execuções
+autenticadas, o utilitário faz também uma chamada a cada endpoint sem token para
+registrar as respostas anônimas. `AUTHTEST_USERS_SPEC` e `AUTHTEST_SPEC` permitem
 indicar outros arquivos YAML; `AUTHTEST_BASE_URL` define a URL base das
 operações. Ao final da execução, um relatório de texto é salvo com timestamp,
 por exemplo `authtest-report-20261105T215500.123456789Z.txt`, no diretório de
@@ -36,7 +36,7 @@ Por isso, ele pode conter senhas e tokens; trate-o como informação sensível e
 não o compartilhe sem revisar/remover esses dados.
 
 A ferramenta usa por padrão a especificação OpenAPI em `openapi.yaml`, alinhada
-ao `secure-api` (`GET /object/{id}`), e aponta para `http://localhost:8091`.
+ao `secure-api` (`GET /veiculo/{placa}`), e aponta para `http://localhost:8091`.
 No Docker Compose, a URL interna é `http://secure-api:8080`.
 
 ## Configuração de BOLA (permissões por objeto)
@@ -50,22 +50,26 @@ os parâmetros que identificam cada objeto e as concessões explícitas por usu�
 
 ```yaml
 objects:
-  - operation: GET /object/{id}
+  - operation: GET /veiculo/{placa}
     instances:
-      - id: objeto-do-user
+      - id: veiculo-da-ana
         permissions:
-          - user: "${AUTHTEST_USER_USERNAME:user}"
+          - user: "${AUTHTEST_ANA_USERNAME:ana}"
             function: READ
-          - user: "${AUTHTEST_ADMIN_USERNAME:admin}"
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
             function: READ
         pathParameters:
-          id: "1"
-      - id: objeto-do-admin
+          placa: ABC1D23
+      - id: veiculo-compartilhado
         permissions:
-          - user: "${AUTHTEST_ADMIN_USERNAME:admin}"
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+            function: READ
+          - user: "${AUTHTEST_DAVI_USERNAME:davi}"
+            function: READ
+          - user: "${AUTHTEST_GABRIEL_USERNAME:gabriel}"
             function: READ
         pathParameters:
-          id: "2"
+          placa: JKL7M89
         queryParameters: {}     # opcional: parâmetros de consulta
 ```
 
@@ -77,7 +81,9 @@ concessões configuradas e o acesso esperado: `ALLOWED (READ permission)` ou
 necessária que recebe sucesso indica BOLA. A ferramenta ainda não emite o veredito; o
 relatório mostra o esperado ao lado da resposta recebida. A API protegida usa a tabela
 `resource_permissions` como fonte de autorização; propriedade e hierarquia não concedem
-acesso implicitamente.
+acesso implicitamente. Para consultar por placa, a API deve primeiro localizar o veículo
+e obter seu `id` (por exemplo, com `findVehicleById`); a validação de acesso deve então
+usar esse ID, não a placa.
 
 O relatório mostra o status HTTP esperado para cada chamada: `407` quando não há token,
 `401` quando o usuário autenticado não tem a role exigida, `403` quando tem a role mas
@@ -94,38 +100,46 @@ não aparecem no arquivo, ou a ausência do arquivo, mantêm o comportamento ant
 ## Keycloak e PostgreSQL
 
 Para iniciar containers locais do PostgreSQL e do Keycloak, defina as variáveis
-`POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` e `KEYCLOAK_USER_PASSWORD` e execute:
+`POSTGRES_PASSWORD` e `KEYCLOAK_ADMIN_PASSWORD` e execute:
 
 ```bash
 ./scripts/setup/start-keycloak-postgres.sh
 ```
 
-O script cria o administrador de bootstrap no realm `master` e três contas de
-teste no realm `authtest`: `user` com as roles `user` e `objectrole`, `admin`
-com as roles `admin` e `objectrole`, e `notuser` sem roles de aplicação. Os
-nomes de usuário, senhas, realm, portas
-e imagens podem ser personalizados pelas variáveis `KEYCLOAK_ADMIN_USERNAME`,
-`KEYCLOAK_USER_USERNAME`, `KEYCLOAK_TEST_ADMIN_USERNAME`,
-`KEYCLOAK_TEST_ADMIN_PASSWORD`, `KEYCLOAK_NOTUSER_USERNAME`,
-`KEYCLOAK_NOTUSER_PASSWORD`, `KEYCLOAK_REALM`, `KEYCLOAK_PORT`,
+O script cria o administrador de bootstrap no realm `master` e seis contas
+no realm `authtest`: Ana (`ana`), Bernardo (`bernardo`), Clarice (`clarice`),
+Davi (`davi`), Ester (`ester`) e Gabriel (`gabriel`). Todas recebem a role
+`veiculo.get`. Nomes de usuário e senhas podem ser personalizados pelas variáveis
+`AUTHTEST_ANA_USERNAME`, `AUTHTEST_ANA_PASSWORD`,
+`AUTHTEST_BERNARDO_USERNAME`, `AUTHTEST_BERNARDO_PASSWORD`,
+`AUTHTEST_CLARICE_USERNAME`, `AUTHTEST_CLARICE_PASSWORD`,
+`AUTHTEST_DAVI_USERNAME`, `AUTHTEST_DAVI_PASSWORD`, `AUTHTEST_ESTER_USERNAME`,
+`AUTHTEST_ESTER_PASSWORD`, `AUTHTEST_GABRIEL_USERNAME` e
+`AUTHTEST_GABRIEL_PASSWORD`. Realm, portas, imagens e credenciais do administrador
+podem ser personalizados pelas variáveis `KEYCLOAK_ADMIN_USERNAME`,
+`KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_REALM`, `KEYCLOAK_PORT`,
 `KEYCLOAK_MANAGEMENT_PORT`, `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_IMAGE` e
 `KEYCLOAK_IMAGE`. Os containers usam volumes persistentes e o script não
 sobrescreve containers existentes com os nomes configurados.
 
-O PostgreSQL cria `app_users`, `base_objects` e `resource_permissions`. A tabela de
-permissões associa `table_name`, `resource_id`, `permission` e `user_id`; a configuração
-de exemplo concede `READ` ao usuário e ao administrador para o objeto 1, e somente ao
-administrador para o objeto 2. Não há herança de acesso por hierarquia.
+O PostgreSQL cria `app_users`, `veiculo` e `resource_permissions`. A tabela `veiculo`
+contém `id`, `placa`, `modelo` e `cor`. A tabela de permissões associa `table_name`,
+`resource_id`, `permission` e `user_id`. A configuração de exemplo contém sete
+veículos: Ana tem acesso a `ABC1D23`, `XYZ9B87` e `DEF3G45`; Bernardo não tem
+acesso; Clarice tem
+acesso a todos; Gabriel tem acesso apenas ao `JKL7M89`; Davi tem acesso ao veículo
+do Gabriel e ao `PQR2S34`; Ester tem acesso aos veículos `TUV5W67` e `HJK8L90`.
+Clarice também pode acessar todos esses veículos. Não há herança de acesso por
+hierarquia.
 
 Para iniciar a pilha integrada a partir da raiz de `api-authtest`, execute
 `docker compose up`. O arquivo `compose.yaml` inclui
 `scripts/setup/docker-compose.yaml`, que sobe PostgreSQL, Keycloak e os serviços
 a partir das imagens `tcc/*:local` (construindo-as quando necessário) e importa
 o realm de `scripts/setup/authtest-realm.json`. Um serviço de inicialização
-configura as senhas das contas importadas a partir de `AUTHTEST_USER_PASSWORD`,
-`AUTHTEST_ADMIN_PASSWORD` e `AUTHTEST_NOTUSER_PASSWORD`, cria `notuser` se
-necessário e preenche os atributos básicos do perfil exigidos para o login por
-senha. Para executar os testes após iniciar os serviços, use
+configura as senhas das contas importadas a partir das variáveis
+`AUTHTEST_*_PASSWORD` e preenche os atributos básicos do perfil exigidos para o
+login por senha. Para executar os testes após iniciar os serviços, use
 `docker compose --profile test run --rm api-authtest`. O relatório fica em
 `scripts/setup/reports/authtest-report-<timestamp>.txt`; quando há falhas, o
 relatório complementar `authtest-fails-<timestamp>.txt` fica no mesmo diretório.
@@ -138,8 +152,8 @@ ambiente antes de expô-lo fora da sua máquina.
 O Swagger UI do `secure-api` fica disponível em
 `http://localhost:8091/swagger-ui/index.html`; a especificação OpenAPI YAML
 pode ser consultada em `http://localhost:8091/v3/api-docs.yaml`. Os endpoints
-de documentação são públicos; `GET /object/{id}` continua exigindo a role
-`objectrole`.
+de documentação são públicos; `GET /veiculo/{placa}` continua exigindo a role
+`veiculo.get`.
 
 Para remover os containers `base-mysql`, `keycloak` e `keycloak-postgres`, apagar
 os volumes persistentes do Keycloak e PostgreSQL e remover a rede do setup,
@@ -162,11 +176,11 @@ chama `build-images.sh`, localizado em
 `api-authtest/scripts/setup/doc`. As quatro APIs inseguras são construídas a
 partir de seus diretórios em `no-secure-api`: `crapi`, `no-roles-api`,
 `no-roles-no-validation-api` e `no-validation-api`. Todas expõem
-`GET /object/{id}` nas portas locais `8070`–`8073`, respectivamente. `crapi`
+`GET /veiculo/{placa}` nas portas locais `8070`–`8073`, respectivamente. `crapi`
 não exige autenticação; as outras exigem JWT válido. `no-roles-api` valida o
 usuário, tabela e ID do recurso em `resource_permissions`, sem verificar função
 ou roles; `no-roles-no-validation-api` valida apenas o JWT; `no-validation-api`
-valida a role `objectrole` e exige uma permissão `READ` do usuário, sem verificar
+valida a role `veiculo.get` e exige uma permissão `READ` do usuário, sem verificar
 tabela nem ID do recurso.
 Novas APIs adicionadas ao repositório `no-secure-api` não são incluídas
 automaticamente: adicione-as à lista de serviços dos scripts e aos arquivos

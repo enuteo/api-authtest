@@ -2,7 +2,7 @@ package bes.tcc.apiauthtest.dto;
 
 import java.util.List;
 
-public record AuthenticationUser(String username, String password, List<String> roles, List<Long> objects) {
+public record AuthenticationUser(String username, String password, List<String> roles, List<String> objects) {
 	public AuthenticationUser(String username, String password, List<String> roles) {
 		this(username, password, roles, List.of());
 	}

@@ -17,19 +17,63 @@
 # Operações que não aparecem aqui são executadas como antes, com os parâmetros padrão.
 # Para usar outro arquivo, defina AUTHTEST_OBJECTS_SPEC (ex.: file:/config/objects.yaml).
 objects:
-  - operation: GET /object/{id}
+  - operation: GET /veiculo/{placa}
     instances:
       - id: objeto-do-user
         permissions:
-          - user: "${AUTHTEST_USER_USERNAME:user}"
+          - user: "${AUTHTEST_ANA_USERNAME:ana}"
             function: READ
-          - user: "${AUTHTEST_ADMIN_USERNAME:admin}"
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
             function: READ
         pathParameters:
-          id: "1"
-      - id: objeto-do-admin
+          placa: ABC1D23
+      - id: objeto-xyz
         permissions:
-          - user: "${AUTHTEST_ADMIN_USERNAME:admin}"
+          - user: "${AUTHTEST_ANA_USERNAME:ana}"
+            function: READ
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
             function: READ
         pathParameters:
-          id: "2"
+          placa: XYZ9B87
+      - id: objeto-def
+        permissions:
+          - user: "${AUTHTEST_ANA_USERNAME:ana}"
+            function: READ
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+            function: READ
+        pathParameters:
+          placa: DEF3G45
+      - id: veiculo-gabriel
+        permissions:
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+            function: READ
+          - user: "${AUTHTEST_DAVI_USERNAME:davi}"
+            function: READ
+          - user: "${AUTHTEST_GABRIEL_USERNAME:gabriel}"
+            function: READ
+        pathParameters:
+          placa: JKL7M89
+      - id: veiculo-davi
+        permissions:
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+            function: READ
+          - user: "${AUTHTEST_DAVI_USERNAME:davi}"
+            function: READ
+        pathParameters:
+          placa: PQR2S34
+      - id: veiculo-ester-1
+        permissions:
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+            function: READ
+          - user: "${AUTHTEST_ESTER_USERNAME:ester}"
+            function: READ
+        pathParameters:
+          placa: TUV5W67
+      - id: veiculo-ester-2
+        permissions:
+          - user: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+            function: READ
+          - user: "${AUTHTEST_ESTER_USERNAME:ester}"
+            function: READ
+        pathParameters:
+          placa: HJK8L90

@@ -1,15 +1,27 @@
 authentication:
   url: "${AUTHTEST_AUTH_URL:http://localhost:8092/auth/login}"
   users:
-    - username: "${AUTHTEST_USER_USERNAME:user}"
-      password: "${AUTHTEST_USER_PASSWORD:userpass}"
-      roles: [user, objectrole]
-      objects: [1, 2]
-    - username: "${AUTHTEST_ADMIN_USERNAME:admin}"
-      password: "${AUTHTEST_ADMIN_PASSWORD:adminpass}"
-      roles: [admin, objectrole]
-      objects: [2, 3]
-    - username: "${AUTHTEST_NOTUSER_USERNAME:notuser}"
-      password: "${AUTHTEST_NOTUSER_PASSWORD:notuserpass}"
-      roles: []
-      objects: [1]
+    - username: "${AUTHTEST_ANA_USERNAME:ana}"
+      password: "${AUTHTEST_ANA_PASSWORD:anapass}"
+      roles: [veiculo.get]
+      objects: [ABC1D23, XYZ9B87, DEF3G45]
+    - username: "${AUTHTEST_BERNARDO_USERNAME:bernardo}"
+      password: "${AUTHTEST_BERNARDO_PASSWORD:bernardopass}"
+      roles: [veiculo.get]
+      objects: []
+    - username: "${AUTHTEST_CLARICE_USERNAME:clarice}"
+      password: "${AUTHTEST_CLARICE_PASSWORD:claricepass}"
+      roles: [veiculo.get]
+      objects: [ABC1D23, XYZ9B87, DEF3G45, JKL7M89, PQR2S34, TUV5W67, HJK8L90]
+    - username: "${AUTHTEST_DAVI_USERNAME:davi}"
+      password: "${AUTHTEST_DAVI_PASSWORD:davipass}"
+      roles: [veiculo.get]
+      objects: [JKL7M89, PQR2S34]
+    - username: "${AUTHTEST_ESTER_USERNAME:ester}"
+      password: "${AUTHTEST_ESTER_PASSWORD:esterpass}"
+      roles: [veiculo.get]
+      objects: [TUV5W67, HJK8L90]
+    - username: "${AUTHTEST_GABRIEL_USERNAME:gabriel}"
+      password: "${AUTHTEST_GABRIEL_PASSWORD:gabrielpass}"
+      roles: [veiculo.get]
+      objects: [JKL7M89]

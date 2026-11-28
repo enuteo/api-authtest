@@ -19,9 +19,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -32,13 +34,49 @@ class ObjectAccessConfigServiceTests {
 	private final AuthenticationConfig authentication = new AuthenticationConfig(
 			"http://localhost/auth/login",
 			List.of(
-					new AuthenticationUser("user", "p1", List.of("user", "objectrole")),
-					new AuthenticationUser("admin", "p2", List.of("admin", "objectrole")),
+					new AuthenticationUser("user", "p1", List.of("user", "veiculo.get")),
+					new AuthenticationUser("admin", "p2", List.of("admin", "veiculo.get")),
 					new AuthenticationUser("notuser", "p3", List.of())));
 
 	private final List<Endpoint> endpoints = List.of(
-			new Endpoint("/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole")),
+			new Endpoint("/veiculo/{placa}", "GET", "findVehicleByPlate", "Get vehicle", List.of("veiculo.get")),
 			new Endpoint("/report", "GET", "getReport", "Get report"));
+
+	@Test
+	void packagedVehicleUsersAndPermissionsMatchTheConfiguredScenario() throws IOException {
+		AuthenticationConfig configuredUsers = new AuthenticationConfigService(
+				new ClassPathResource("users.yaml"), new MockEnvironment()).read();
+		Endpoint vehicleEndpoint = endpoints.getFirst();
+		ObjectAccessConfig configuredObjects = new ObjectAccessConfigService(
+				new ClassPathResource("objects.yaml"), new MockEnvironment())
+				.read(configuredUsers, List.of(vehicleEndpoint));
+
+		assertEquals(List.of("ana", "bernardo", "clarice", "davi", "ester", "gabriel"),
+				configuredUsers.users().stream().map(AuthenticationUser::username).toList());
+		Map<String, Set<String>> expectedAccess = Map.of(
+				"ABC1D23", Set.of("ana", "clarice"),
+				"XYZ9B87", Set.of("ana", "clarice"),
+				"DEF3G45", Set.of("ana", "clarice"),
+				"JKL7M89", Set.of("clarice", "davi", "gabriel"),
+				"PQR2S34", Set.of("clarice", "davi"),
+				"TUV5W67", Set.of("clarice", "ester"),
+				"HJK8L90", Set.of("clarice", "ester"));
+		ObjectAccessRule vehicleRule = configuredObjects.ruleFor(vehicleEndpoint).orElseThrow();
+		assertEquals(expectedAccess.size(), vehicleRule.objects().size());
+		assertEquals(expectedAccess.keySet(),
+				vehicleRule.objects().stream().map(vehicle -> vehicle.pathParameters().get("placa"))
+						.collect(java.util.stream.Collectors.toSet()));
+
+		for (ObjectInstance vehicle : vehicleRule.objects()) {
+			String plate = vehicle.pathParameters().get("placa");
+			Set<String> permittedUsers = expectedAccess.get(plate);
+			assertTrue(permittedUsers != null, "Unexpected vehicle plate: " + plate);
+			for (AuthenticationUser user : configuredUsers.users()) {
+				assertEquals(permittedUsers.contains(user.username()), vehicle.hasPermission(user.username(), "READ"),
+						"Unexpected READ permission for " + user.username() + " on " + plate);
+			}
+		}
+	}
 
 	private ObjectAccessConfig read(String yaml) throws IOException {
 		return read(yaml, new MockEnvironment());
@@ -54,7 +92,7 @@ class ObjectAccessConfigServiceTests {
 	void readsExplicitPermissionsAndParameters() throws IOException {
 		ObjectAccessConfig config = read("""
 				objects:
-				  - operation: get /object/{id}
+				  - operation: get /veiculo/{placa}
 				    instances:
 				      - id: obj-user
 				        permissions:
@@ -63,12 +101,12 @@ class ObjectAccessConfigServiceTests {
 				          - user: admin
 				            function: UPDATE
 				        pathParameters:
-				          id: 1
+				          placa: ABC1D23
 				      - permissions:
 				          - user: admin
 				            function: READ
 				        pathParameters:
-				          id: "2"
+				          placa: XYZ9B87
 				  - operation: GET /report
 				    instances:
 				      - permissions:
@@ -79,12 +117,12 @@ class ObjectAccessConfigServiceTests {
 				""");
 
 		ObjectAccessRule objectRule = config.ruleFor(endpoints.get(0)).orElseThrow();
-		assertEquals("GET /object/{id}", objectRule.operation());
+		assertEquals("GET /veiculo/{placa}", objectRule.operation());
 		assertEquals(2, objectRule.objects().size());
 
 		ObjectInstance first = objectRule.objects().get(0);
 		assertEquals("obj-user", first.label());
-		assertEquals(Map.of("id", "1"), first.pathParameters());
+		assertEquals(Map.of("placa", "ABC1D23"), first.pathParameters());
 		assertTrue(first.hasPermission("user", "READ"));
 		assertFalse(first.hasPermission("admin", "READ"));
 		assertTrue(first.hasPermission("admin", "UPDATE"));
@@ -111,12 +149,12 @@ class ObjectAccessConfigServiceTests {
 	void rejectsUnknownPermissionUser() {
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - permissions:
 				          - user: ghost
 				            function: READ
-				        pathParameters: {id: "1"}
+				        pathParameters: {placa: "ABC1D23"}
 				"""));
 		assertTrue(error.getMessage().contains("ghost"));
 	}
@@ -125,12 +163,12 @@ class ObjectAccessConfigServiceTests {
 	void rejectsUnsupportedPermissionFunction() {
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - permissions:
 				          - user: user
 				            function: EXECUTE
-				        pathParameters: {id: "1"}
+				        pathParameters: {placa: "ABC1D23"}
 				"""));
 	}
 
@@ -138,11 +176,11 @@ class ObjectAccessConfigServiceTests {
 	void rejectsOwnerBasedConfigurationWithoutExplicitPermissions() {
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - owner: user
 				        sharedWith: [admin]
-				        pathParameters: {id: "1"}
+				        pathParameters: {placa: "ABC1D23"}
 				"""));
 	}
 
@@ -150,10 +188,10 @@ class ObjectAccessConfigServiceTests {
 	void rejectsOperationMissingFromOpenApi() {
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: DELETE /object/{id}
+				  - operation: DELETE /veiculo/{placa}
 				    instances:
 				      - permissions: []
-				        pathParameters: {id: "1"}
+				        pathParameters: {placa: "ABC1D23"}
 				"""));
 		assertTrue(error.getMessage().contains("not declared in the OpenAPI"));
 	}
@@ -162,16 +200,16 @@ class ObjectAccessConfigServiceTests {
 	void rejectsMissingOrExtraPathParameters() {
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - permissions: []
 				"""));
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - permissions: []
-				        pathParameters: {id: "1", other: "2"}
+				        pathParameters: {placa: "ABC1D23", other: "2"}
 				"""));
 	}
 
@@ -179,25 +217,25 @@ class ObjectAccessConfigServiceTests {
 	void rejectsDuplicateOperationsAndObjectIds() {
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - permissions: []
-				        pathParameters: {id: "1"}
-				  - operation: GET /object/{id}
+				        pathParameters: {placa: "ABC1D23"}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - permissions: []
-				        pathParameters: {id: "2"}
+				        pathParameters: {placa: "XYZ9B87"}
 				"""));
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances:
 				      - id: same
 				        permissions: []
-				        pathParameters: {id: "1"}
+				        pathParameters: {placa: "ABC1D23"}
 				      - id: same
 				        permissions: []
-				        pathParameters: {id: "2"}
+				        pathParameters: {placa: "XYZ9B87"}
 				"""));
 	}
 
@@ -205,14 +243,14 @@ class ObjectAccessConfigServiceTests {
 	void rejectsBadOperationFormatAndEmptyInstances() {
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: /object/{id}
+				  - operation: /veiculo/{placa}
 				    instances:
 				      - permissions: []
-				        pathParameters: {id: "1"}
+				        pathParameters: {placa: "ABC1D23"}
 				"""));
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
-				  - operation: GET /object/{id}
+				  - operation: GET /veiculo/{placa}
 				    instances: []
 				"""));
 	}
@@ -226,10 +264,11 @@ class ObjectAccessConfigServiceTests {
 			writeResponse(exchange, 200, "{\"access_token\":\"token-" + username + "\"}");
 		});
 		// Simula uma API vulnerável a BOLA: devolve qualquer objeto a qualquer usuário autenticado.
-		server.createContext("/object", exchange -> {
+		server.createContext("/veiculo", exchange -> {
 			String authorization = exchange.getRequestHeaders().getFirst("Authorization");
-			String id = exchange.getRequestURI().getPath().replace("/object/", "");
-			writeResponse(exchange, authorization == null ? 407 : 200, "{\"id\":" + id + "}");
+			String placa = exchange.getRequestURI().getPath().replace("/veiculo/", "");
+			writeResponse(exchange, authorization == null ? 407 : 200,
+					"{\"id\":1,\"placa\":\"" + placa + "\",\"modelo\":\"Fiat Uno\",\"cor\":\"Branco\"}");
 		});
 		server.start();
 		try {
@@ -238,23 +277,23 @@ class ObjectAccessConfigServiceTests {
 			ObjectAccessConfig objects = new ObjectAccessConfigService(
 					new ByteArrayResource("""
 							objects:
-							  - operation: GET /object/{id}
+							  - operation: GET /veiculo/{placa}
 							    instances:
 							      - id: obj-user
 							        permissions:
 							          - user: user
 							            function: READ
-							        pathParameters: {id: "1"}
+							        pathParameters: {placa: ABC1D23}
 							      - id: obj-admin
 							        permissions:
 							          - user: admin
 							            function: READ
-							        pathParameters: {id: "2"}
+							        pathParameters: {placa: XYZ9B87}
 							""".getBytes(StandardCharsets.UTF_8)),
 					new MockEnvironment()).read(config, endpoints.subList(0, 1));
 
 			Path reportPath = new EndpointExecutionService(new AuthenticationService(), new CallService())
-					.execute(config, objects, endpoints.subList(0, 1), base, Map.of("id", "99"),
+					.execute(config, objects, endpoints.subList(0, 1), base, Map.of("placa", "GHI5J67"),
 							tempDir.resolve("authtest-report.txt"));
 			String report = Files.readString(reportPath);
 
@@ -271,8 +310,8 @@ class ObjectAccessConfigServiceTests {
 			assertEquals(2, count(report, "Expected HTTP status: 403 (não tem permissão de acessar o recurso)"));
 			assertEquals(2, count(report, "Expected HTTP status: 407 (não há autenticação)"));
 			assertTrue(report.contains("Object: obj-admin (permissions: admin:READ)"));
-			assertTrue(report.contains("/object/2"));
-			assertFalse(report.contains("/object/99"));
+			assertTrue(report.contains("/veiculo/XYZ9B87"));
+			assertFalse(report.contains("/veiculo/GHI5J67"));
 		} finally {
 			server.stop(0);
 		}
