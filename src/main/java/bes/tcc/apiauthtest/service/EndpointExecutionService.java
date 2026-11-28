@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -51,7 +52,8 @@ public class EndpointExecutionService {
 	/**
 	 * Executa cada operação com cada usuário. Nas operações com objetos declarados na configuração
 	 * de BOLA (objects.yaml), cada usuário chama cada objeto, e o relatório registra o dono e o acesso
-	 * esperado. Nas demais operações, usa os parâmetros padrão, como antes.
+	 * esperado conforme as permissões explícitas. Nas demais operações, usa os parâmetros padrão,
+	 * como antes.
 	 */
 	public Path execute(
 			AuthenticationConfig config,
@@ -142,7 +144,7 @@ public class EndpointExecutionService {
 		}
 		String expected = null;
 		if (object != null) {
-			expected = expectedAccess(object, user.username());
+			expected = expectedAccess(object, user.username(), requiredFunction(endpoint));
 			appendObject(report, object, expected);
 		}
 		int expectedStatus = expectedHttpStatus(endpoint, user, object);
@@ -199,24 +201,31 @@ public class EndpointExecutionService {
 		}
 	}
 
-	private String expectedAccess(ObjectInstance object, String username) {
-		if (object.isOwner(username)) {
-			return "ALLOWED (owner)";
-		}
-		if (object.hasAccess(username)) {
-			return "ALLOWED (shared with user)";
-		}
-		return "DENIED (not owner)";
+	private String expectedAccess(ObjectInstance object, String username, String function) {
+		return object.hasPermission(username, function)
+				? "ALLOWED (" + function + " permission)"
+				: "DENIED (no " + function + " permission)";
 	}
 
 	private int expectedHttpStatus(Endpoint endpoint, AuthenticationUser user, ObjectInstance object) {
 		if (!user.roles().containsAll(endpoint.getRequiredRoles())) {
 			return 401;
 		}
-		if (object != null && !object.hasAccess(user.username())) {
+		if (object != null && !object.hasPermission(user.username(), requiredFunction(endpoint))) {
 			return 403;
 		}
 		return 200;
+	}
+
+	private String requiredFunction(Endpoint endpoint) {
+		return switch (endpoint.getMethod().toUpperCase(Locale.ROOT)) {
+			case "GET", "HEAD" -> "READ";
+			case "POST" -> "CREATE";
+			case "PUT", "PATCH" -> "UPDATE";
+			case "DELETE" -> "DELETE";
+			default -> throw new IllegalArgumentException(
+					"Cannot map HTTP method '" + endpoint.getMethod() + "' to a resource permission.");
+		};
 	}
 
 	private String expectedStatusMessage(int status) {
@@ -234,12 +243,11 @@ public class EndpointExecutionService {
 	}
 
 	private void appendObject(StringBuilder report, ObjectInstance object, String expected) {
+		List<String> permissions = object.permissions().stream()
+				.map(permission -> permission.username() + ":" + permission.function())
+				.toList();
 		report.append("Object: ").append(object.label())
-				.append(" (owner: ").append(object.owner());
-		if (!object.sharedWith().isEmpty()) {
-			report.append("; shared with: ").append(String.join(", ", object.sharedWith()));
-		}
-		report.append(")\n")
+				.append(" (permissions: ").append(String.join(", ", permissions)).append(")\n")
 				.append("Expected access: ").append(expected).append('\n');
 	}
 

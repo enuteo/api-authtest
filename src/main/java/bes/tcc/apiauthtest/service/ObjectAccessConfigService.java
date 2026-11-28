@@ -6,6 +6,7 @@ import bes.tcc.apiauthtest.dto.Endpoint;
 import bes.tcc.apiauthtest.dto.ObjectAccessConfig;
 import bes.tcc.apiauthtest.dto.ObjectAccessRule;
 import bes.tcc.apiauthtest.dto.ObjectInstance;
+import bes.tcc.apiauthtest.dto.ObjectPermission;
 import bes.tcc.apiauthtest.util.RequestUtils;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,11 +28,12 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /**
  * Lê a configuração de BOLA (objects.yaml): para cada operação, os objetos usados no teste,
- * os parâmetros que identificam cada objeto e o usuário dono. Se o arquivo não existir,
- * nenhuma operação tem dono declarado e a execução segue como antes.
+ * os parâmetros que identificam cada objeto e as permissões explícitas de cada usuário.
+ * Se o arquivo não existir, a execução segue como antes.
  */
 @Service
 public class ObjectAccessConfigService {
+	private static final Set<String> SUPPORTED_FUNCTIONS = Set.of("READ", "CREATE", "UPDATE", "DELETE");
 	private final Resource objectsSpec;
 	private final Environment environment;
 
@@ -110,6 +112,10 @@ public class ObjectAccessConfigService {
 			if (!(instanceEntry instanceof Map<?, ?> instance)) {
 				throw new IllegalArgumentException("Each object of " + method + " " + path + " must be a mapping.");
 			}
+			if (instance.containsKey("owner") || instance.containsKey("sharedWith")) {
+				throw new IllegalArgumentException("Owner and sharedWith are no longer supported in " + context
+						+ "; declare explicit user/function entries in 'permissions'.");
+			}
 			ObjectInstance object = readInstance(instance, context, index, usernames, requiredPathParameters);
 			if (!labels.add(object.label())) {
 				throw new IllegalArgumentException(
@@ -126,25 +132,29 @@ public class ObjectAccessConfigService {
 			int index,
 			Set<String> usernames,
 			Set<String> requiredPathParameters) {
-		String owner = resolve(requiredString(instance, "owner", context), "owner", context);
-		requireKnownUser(owner, context, usernames);
-
-		List<String> sharedWith = new ArrayList<>();
-		Object sharedEntries = instance.get("sharedWith");
-		if (sharedEntries != null) {
-			if (!(sharedEntries instanceof List<?> entries)) {
-				throw new IllegalArgumentException("Field 'sharedWith' of " + context + " must be a list of usernames.");
+		Object permissionValue = instance.get("permissions");
+		if (!(permissionValue instanceof List<?> permissionEntries)) {
+			throw new IllegalArgumentException("Field 'permissions' of " + context + " must be a list.");
+		}
+		List<ObjectPermission> permissions = new ArrayList<>();
+		Set<ObjectPermission> uniquePermissions = new HashSet<>();
+		for (Object permissionEntry : permissionEntries) {
+			if (!(permissionEntry instanceof Map<?, ?> permission)) {
+				throw new IllegalArgumentException("Each permission of " + context + " must be a mapping.");
 			}
-			for (Object entry : entries) {
-				if (!(entry instanceof String text) || text.isBlank()) {
-					throw new IllegalArgumentException("Field 'sharedWith' of " + context + " must contain usernames.");
-				}
-				String username = resolve(text, "sharedWith", context);
-				requireKnownUser(username, context, usernames);
-				if (!username.equals(owner) && !sharedWith.contains(username)) {
-					sharedWith.add(username);
-				}
+			String username = resolve(requiredString(permission, "user", context), "user", context);
+			requireKnownUser(username, context, usernames);
+			String function = requiredString(permission, "function", context).toUpperCase(Locale.ROOT);
+			if (!SUPPORTED_FUNCTIONS.contains(function)) {
+				throw new IllegalArgumentException("Unsupported function '" + function + "' in " + context
+						+ "; supported functions are " + SUPPORTED_FUNCTIONS + ".");
 			}
+			ObjectPermission objectPermission = new ObjectPermission(username, function);
+			if (!uniquePermissions.add(objectPermission)) {
+				throw new IllegalArgumentException(
+						"Duplicate permission for user '" + username + "' and function '" + function + "' in " + context + ".");
+			}
+			permissions.add(objectPermission);
 		}
 
 		Map<String, String> pathParameters = readParameters(instance.get("pathParameters"), "pathParameters", context);
@@ -164,7 +174,7 @@ public class ObjectAccessConfigService {
 		if (label.isBlank()) {
 			throw new IllegalArgumentException("Field 'id' of " + context + " must not be blank.");
 		}
-		return new ObjectInstance(label, pathParameters, queryParameters, owner, sharedWith);
+		return new ObjectInstance(label, pathParameters, queryParameters, permissions);
 	}
 
 	private Map<String, String> readParameters(Object value, String field, String context) {

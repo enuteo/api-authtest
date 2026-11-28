@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     Documentation for secure-api. GET /object/{id} requires the objectrole role
-    and the caller to own the object or be above its owner in the user hierarchy.
+    and an explicit READ permission for the requested resource.
 servers:
   - url: /
 paths:
@@ -13,8 +13,8 @@ paths:
       summary: Get an object by ID
       description: |
         Retrieves an object using its numeric ID. Requires a valid Keycloak
-        bearer token with the objectrole role. The caller must own the object or
-        be above its owner in the user hierarchy.
+        bearer token with the objectrole role and an explicit READ permission
+        for the requested resource.
       operationId: getObjectById
       x-required-roles: [objectrole]
       security:

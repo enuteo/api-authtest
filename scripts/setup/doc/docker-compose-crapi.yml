@@ -1,0 +1,127 @@
+name: tcc-crapi
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-keycloak}
+      POSTGRES_USER: ${POSTGRES_USER:-keycloak}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  base-objects-init:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-keycloak}
+      PGUSER: ${POSTGRES_USER:-keycloak}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    volumes:
+      - ../database/base-objects.sql:/base-objects.sql:ro
+    command:
+      - psql
+      - -v
+      - ON_ERROR_STOP=1
+      - -v
+      - user_username=${AUTHTEST_USER_USERNAME:-user}
+      - -v
+      - admin_username=${AUTHTEST_ADMIN_USERNAME:-admin}
+      - -v
+      - notuser_username=${AUTHTEST_NOTUSER_USERNAME:-notuser}
+      - -f
+      - /base-objects.sql
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.5
+    command: start-dev --http-port=8080 --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      KC_DB_USERNAME: ${POSTGRES_USER:-keycloak}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-master}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admpass}
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+      - "${KEYCLOAK_MANAGEMENT_PORT:-9000}:9000"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ../authtest-realm.json:/opt/keycloak/data/import/authtest-realm.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  keycloak-provision:
+    image: quay.io/keycloak/keycloak:26.4.5
+    entrypoint: ["/bin/bash", "/opt/keycloak-provision/provision-keycloak-users.sh"]
+    environment:
+      KEYCLOAK_SERVER: http://keycloak:8080
+      KEYCLOAK_REALM: authtest
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-master}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admpass}
+      KEYCLOAK_USER_USERNAME: ${AUTHTEST_USER_USERNAME:-user}
+      KEYCLOAK_USER_PASSWORD: ${AUTHTEST_USER_PASSWORD:-userpass}
+      KEYCLOAK_TEST_ADMIN_USERNAME: ${AUTHTEST_ADMIN_USERNAME:-admin}
+      KEYCLOAK_TEST_ADMIN_PASSWORD: ${AUTHTEST_ADMIN_PASSWORD:-adminpass}
+      KEYCLOAK_NOTUSER_USERNAME: ${AUTHTEST_NOTUSER_USERNAME:-notuser}
+      KEYCLOAK_NOTUSER_PASSWORD: ${AUTHTEST_NOTUSER_PASSWORD:-notuserpass}
+    volumes:
+      - ../provision-keycloak-users.sh:/opt/keycloak-provision/provision-keycloak-users.sh:ro
+    depends_on:
+      - keycloak
+
+  crapi:
+    image: tcc/crapi:${IMAGE_TAG:-local}
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    ports:
+      - "8070:8080"
+
+  secure-api:
+    image: tcc/secure-api:${IMAGE_TAG:-local}
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+      keycloak-provision:
+        condition: service_completed_successfully
+    ports:
+      - "8091:8080"
+    environment:
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/authtest
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/authtest/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-auth-api-test}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+
+  auth-api:
+    image: tcc/auth-api:${IMAGE_TAG:-local}
+    depends_on:
+      keycloak-provision:
+        condition: service_completed_successfully
+    ports:
+      - "8092:8081"
+    environment:
+      SERVER_PORT: 8081
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      KEYCLOAK_REALM: authtest
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-auth-api-test}
+
+volumes:
+  postgres_data:
+  keycloak_data:

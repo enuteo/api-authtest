@@ -1,17 +1,18 @@
-# Configuração de BOLA: quem é dono de cada objeto usado nos testes.
+# Configuração de BOLA: permissões explícitas de cada usuário para os objetos testados.
 #
 # Para cada operação do OpenAPI ("MÉTODO /caminho", igual ao openapi.yaml), liste os
 # objetos que serão testados. Cada usuário de users.yaml chama cada objeto, e o relatório
-# registra o acesso esperado: ALLOWED para o dono (e para quem estiver em sharedWith),
-# DENIED para os demais. Um usuário que não é dono e recebe sucesso indica BOLA.
+# registra o acesso esperado conforme a permissão necessária à operação. Um usuário sem
+# a permissão necessária que recebe sucesso indica BOLA.
 #
 # Campos de cada objeto:
 #   id               rótulo livre do objeto (aparece no relatório)
-#   owner            usuário dono do objeto (precisa existir em users.yaml)
-#   sharedWith       opcional: outros usuários com acesso (incluindo superiores hierárquicos)
+#   permissions      lista de concessões {user, function}; user precisa existir em users.yaml
 #   pathParameters   valores dos parâmetros de caminho da operação (todos obrigatórios)
 #   queryParameters  opcional: parâmetros de consulta que identificam o objeto
 #
+# Funções suportadas: READ, CREATE, UPDATE e DELETE. GET/HEAD exigem READ, POST exige
+# CREATE, PUT/PATCH exigem UPDATE e DELETE exige DELETE.
 # Valores aceitam variáveis de ambiente, como em users.yaml: "${NOME:padrão}".
 # Operações que não aparecem aqui são executadas como antes, com os parâmetros padrão.
 # Para usar outro arquivo, defina AUTHTEST_OBJECTS_SPEC (ex.: file:/config/objects.yaml).
@@ -19,12 +20,16 @@ objects:
   - operation: GET /object/{id}
     instances:
       - id: objeto-do-user
-        owner: "${AUTHTEST_USER_USERNAME:user}"
-        sharedWith:
-          - "${AUTHTEST_ADMIN_USERNAME:admin}"
+        permissions:
+          - user: "${AUTHTEST_USER_USERNAME:user}"
+            function: READ
+          - user: "${AUTHTEST_ADMIN_USERNAME:admin}"
+            function: READ
         pathParameters:
           id: "1"
       - id: objeto-do-admin
-        owner: "${AUTHTEST_ADMIN_USERNAME:admin}"
+        permissions:
+          - user: "${AUTHTEST_ADMIN_USERNAME:admin}"
+            function: READ
         pathParameters:
           id: "2"

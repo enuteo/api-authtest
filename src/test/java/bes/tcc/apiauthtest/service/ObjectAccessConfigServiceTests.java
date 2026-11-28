@@ -51,22 +51,29 @@ class ObjectAccessConfigServiceTests {
 	}
 
 	@Test
-	void readsOwnersParametersAndSharedUsers() throws IOException {
+	void readsExplicitPermissionsAndParameters() throws IOException {
 		ObjectAccessConfig config = read("""
 				objects:
 				  - operation: get /object/{id}
 				    instances:
 				      - id: obj-user
-				        owner: "${OWNER:user}"
+				        permissions:
+				          - user: "${OWNER:user}"
+				            function: read
+				          - user: admin
+				            function: UPDATE
 				        pathParameters:
 				          id: 1
-				      - owner: admin
-				        sharedWith: [user]
+				      - permissions:
+				          - user: admin
+				            function: READ
 				        pathParameters:
 				          id: "2"
 				  - operation: GET /report
 				    instances:
-				      - owner: admin
+				      - permissions:
+				          - user: admin
+				            function: READ
 				        queryParameters:
 				          report_id: 7
 				""");
@@ -77,17 +84,16 @@ class ObjectAccessConfigServiceTests {
 
 		ObjectInstance first = objectRule.objects().get(0);
 		assertEquals("obj-user", first.label());
-		assertEquals("user", first.owner());
 		assertEquals(Map.of("id", "1"), first.pathParameters());
-		assertTrue(first.hasAccess("user"));
-		assertFalse(first.hasAccess("admin"));
+		assertTrue(first.hasPermission("user", "READ"));
+		assertFalse(first.hasPermission("admin", "READ"));
+		assertTrue(first.hasPermission("admin", "UPDATE"));
 
 		ObjectInstance second = objectRule.objects().get(1);
 		assertEquals("object-2", second.label());
-		assertTrue(second.isOwner("admin"));
-		assertTrue(second.hasAccess("user"));
-		assertFalse(second.isOwner("user"));
-		assertFalse(second.hasAccess("notuser"));
+		assertTrue(second.hasPermission("admin", "READ"));
+		assertFalse(second.hasPermission("user", "READ"));
+		assertFalse(second.hasPermission("notuser", "READ"));
 
 		ObjectInstance report = config.ruleFor(endpoints.get(1)).orElseThrow().objects().get(0);
 		assertEquals(Map.of("report_id", "7"), report.queryParameters());
@@ -102,25 +108,40 @@ class ObjectAccessConfigServiceTests {
 	}
 
 	@Test
-	void rejectsUnknownOwner() {
+	void rejectsUnknownPermissionUser() {
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
 				  - operation: GET /object/{id}
 				    instances:
-				      - owner: ghost
+				      - permissions:
+				          - user: ghost
+				            function: READ
 				        pathParameters: {id: "1"}
 				"""));
 		assertTrue(error.getMessage().contains("ghost"));
 	}
 
 	@Test
-	void rejectsUnknownSharedUser() {
+	void rejectsUnsupportedPermissionFunction() {
+		assertThrows(IllegalArgumentException.class, () -> read("""
+				objects:
+				  - operation: GET /object/{id}
+				    instances:
+				      - permissions:
+				          - user: user
+				            function: EXECUTE
+				        pathParameters: {id: "1"}
+				"""));
+	}
+
+	@Test
+	void rejectsOwnerBasedConfigurationWithoutExplicitPermissions() {
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
 				  - operation: GET /object/{id}
 				    instances:
 				      - owner: user
-				        sharedWith: [ghost]
+				        sharedWith: [admin]
 				        pathParameters: {id: "1"}
 				"""));
 	}
@@ -131,7 +152,7 @@ class ObjectAccessConfigServiceTests {
 				objects:
 				  - operation: DELETE /object/{id}
 				    instances:
-				      - owner: user
+				      - permissions: []
 				        pathParameters: {id: "1"}
 				"""));
 		assertTrue(error.getMessage().contains("not declared in the OpenAPI"));
@@ -143,13 +164,13 @@ class ObjectAccessConfigServiceTests {
 				objects:
 				  - operation: GET /object/{id}
 				    instances:
-				      - owner: user
+				      - permissions: []
 				"""));
 		assertThrows(IllegalArgumentException.class, () -> read("""
 				objects:
 				  - operation: GET /object/{id}
 				    instances:
-				      - owner: user
+				      - permissions: []
 				        pathParameters: {id: "1", other: "2"}
 				"""));
 	}
@@ -160,11 +181,11 @@ class ObjectAccessConfigServiceTests {
 				objects:
 				  - operation: GET /object/{id}
 				    instances:
-				      - owner: user
+				      - permissions: []
 				        pathParameters: {id: "1"}
 				  - operation: GET /object/{id}
 				    instances:
-				      - owner: admin
+				      - permissions: []
 				        pathParameters: {id: "2"}
 				"""));
 		assertThrows(IllegalArgumentException.class, () -> read("""
@@ -172,10 +193,10 @@ class ObjectAccessConfigServiceTests {
 				  - operation: GET /object/{id}
 				    instances:
 				      - id: same
-				        owner: user
+				        permissions: []
 				        pathParameters: {id: "1"}
 				      - id: same
-				        owner: admin
+				        permissions: []
 				        pathParameters: {id: "2"}
 				"""));
 	}
@@ -186,7 +207,7 @@ class ObjectAccessConfigServiceTests {
 				objects:
 				  - operation: /object/{id}
 				    instances:
-				      - owner: user
+				      - permissions: []
 				        pathParameters: {id: "1"}
 				"""));
 		assertThrows(IllegalArgumentException.class, () -> read("""
@@ -220,10 +241,14 @@ class ObjectAccessConfigServiceTests {
 							  - operation: GET /object/{id}
 							    instances:
 							      - id: obj-user
-							        owner: user
+							        permissions:
+							          - user: user
+							            function: READ
 							        pathParameters: {id: "1"}
 							      - id: obj-admin
-							        owner: admin
+							        permissions:
+							          - user: admin
+							            function: READ
 							        pathParameters: {id: "2"}
 							""".getBytes(StandardCharsets.UTF_8)),
 					new MockEnvironment()).read(config, endpoints.subList(0, 1));
@@ -235,8 +260,8 @@ class ObjectAccessConfigServiceTests {
 
 			// 3 usuários autenticados + 1 anônimo, cada um chamando os 2 objetos.
 			assertEquals(8, count(report, "Object: "));
-			assertEquals(2, count(report, "Expected access: ALLOWED (owner)"));
-			assertEquals(4, count(report, "Expected access: DENIED (not owner)"));
+			assertEquals(2, count(report, "Expected access: ALLOWED (READ permission)"));
+			assertEquals(4, count(report, "Expected access: DENIED (no READ permission)"));
 			assertEquals(2, count(report, "Expected access: DENIED (no credentials)"));
 			assertEquals(2, count(report, "Expected HTTP status: 200"));
 			assertEquals(2, count(report, "Expected HTTP status: 401"));
@@ -245,7 +270,7 @@ class ObjectAccessConfigServiceTests {
 			assertEquals(2, count(report, "Expected HTTP status: 401 (não autorizado a funcionalidade)"));
 			assertEquals(2, count(report, "Expected HTTP status: 403 (não tem permissão de acessar o recurso)"));
 			assertEquals(2, count(report, "Expected HTTP status: 407 (não há autenticação)"));
-			assertTrue(report.contains("Object: obj-admin (owner: admin)"));
+			assertTrue(report.contains("Object: obj-admin (permissions: admin:READ)"));
 			assertTrue(report.contains("/object/2"));
 			assertFalse(report.contains("/object/99"));
 		} finally {

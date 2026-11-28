@@ -4,27 +4,23 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Um objeto usado nos testes de BOLA: os parâmetros que o identificam na requisição,
- * o usuário dono e, opcionalmente, outros usuários que também podem acessá-lo.
+ * Um objeto usado nos testes de BOLA: os parâmetros que o identificam na requisição
+ * e as permissões explícitas de cada usuário.
  */
 public record ObjectInstance(
 		String label,
 		Map<String, String> pathParameters,
 		Map<String, String> queryParameters,
-		String owner,
-		List<String> sharedWith) {
+		List<ObjectPermission> permissions) {
 
 	public ObjectInstance {
 		pathParameters = pathParameters == null ? Map.of() : Map.copyOf(pathParameters);
 		queryParameters = queryParameters == null ? Map.of() : Map.copyOf(queryParameters);
-		sharedWith = sharedWith == null ? List.of() : List.copyOf(sharedWith);
+		permissions = permissions == null ? List.of() : List.copyOf(permissions);
 	}
 
-	public boolean isOwner(String username) {
-		return owner.equals(username);
-	}
-
-	public boolean hasAccess(String username) {
-		return isOwner(username) || sharedWith.contains(username);
+	public boolean hasPermission(String username, String function) {
+		return permissions.stream().anyMatch(permission ->
+				permission.username().equals(username) && permission.function().equalsIgnoreCase(function));
 	}
 }
