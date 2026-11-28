@@ -43,9 +43,10 @@ docker compose -f api-authtest/scripts/setup/doc/docker-compose-crapi.yml down
 
 As quatro APIs inseguras publicam o mesmo `GET /object/{id}` e consultam a
 tabela `base_objects`. `crapi` não exige autenticação; `no-roles-api` exige
-JWT e valida acesso ao objeto, mas não roles; `no-roles-no-validation-api`
-valida apenas o JWT; `no-validation-api` valida JWT e a role `objectrole`, mas
-não acesso ao objeto. Use as portas listadas acima.
+JWT e valida `user_id`, tabela e ID do recurso em `resource_permissions`, mas
+não função nem roles; `no-roles-no-validation-api` valida apenas o JWT;
+`no-validation-api` valida JWT e a role `objectrole` e verifica se o usuário
+tem uma permissão `READ`, ignorando tabela e ID do recurso. Use as portas listadas acima.
 
 Substitua `docker-compose-crapi.yml` pelo arquivo usado para remover a stack
 correspondente. Os serviços ficam disponíveis nestas portas:
@@ -62,7 +63,8 @@ correspondente. Os serviços ficam disponíveis nestas portas:
 
 As quatro APIs inseguras publicam o mesmo `GET /object/{id}` e consultam a
 tabela `base_objects`. `crapi` não exige autenticação; `no-roles-api` exige
-JWT e valida acesso ao objeto, mas não roles; `no-roles-no-validation-api`
-valida apenas o JWT; `no-validation-api` valida JWT e a role `objectrole`, mas
-não acesso ao objeto. A API de autenticação está disponível em
+JWT e valida `user_id`, tabela e ID do recurso em `resource_permissions`, mas
+não função nem roles; `no-roles-no-validation-api` valida apenas o JWT;
+`no-validation-api` valida JWT e a role `objectrole` e verifica se o usuário
+tem uma permissão `READ`, ignorando tabela e ID do recurso. A API de autenticação está disponível em
 `http://localhost:8092/auth/login`.

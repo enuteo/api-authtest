@@ -154,8 +154,10 @@ partir de seus diretórios em `no-secure-api`: `crapi`, `no-roles-api`,
 `no-roles-no-validation-api` e `no-validation-api`. Todas expõem
 `GET /object/{id}` nas portas locais `8070`–`8073`, respectivamente. `crapi`
 não exige autenticação; as outras exigem JWT válido. `no-roles-api` valida o
-acesso ao objeto, mas não roles; `no-roles-no-validation-api` valida apenas o
-JWT; `no-validation-api` valida a role `objectrole`, mas não o acesso ao objeto.
+usuário, tabela e ID do recurso em `resource_permissions`, sem verificar função
+ou roles; `no-roles-no-validation-api` valida apenas o JWT; `no-validation-api`
+valida a role `objectrole` e exige uma permissão `READ` do usuário, sem verificar
+tabela nem ID do recurso.
 Novas APIs adicionadas ao repositório `no-secure-api` não são incluídas
 automaticamente: adicione-as à lista de serviços dos scripts e aos arquivos
 Compose quando forem integradas ao setup. Para outra tag, defina `IMAGE_TAG`
