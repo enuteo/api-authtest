@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.io.Resource;
 
 import bes.tcc.apiauthtest.dto.AuthenticationConfig;
@@ -28,6 +29,7 @@ public class ApiAuthtestApplication implements CommandLineRunner {
 	private final Resource openApiSpec;
 	private final String baseUrl;
 	private final Path reportPath;
+	private int exitCode;
 
 	public ApiAuthtestApplication(
 			EndpointService endpointService,
@@ -35,7 +37,7 @@ public class ApiAuthtestApplication implements CommandLineRunner {
 			ObjectAccessConfigService objectAccessConfigService,
 			EndpointExecutionService endpointExecutionService,
 			@Value("${AUTHTEST_SPEC:classpath:openapi.yaml}") Resource openApiSpec,
-			@Value("${AUTHTEST_BASE_URL:http://localhost:8071}") String baseUrl,
+			@Value("${AUTHTEST_BASE_URL:http://localhost:8070}") String baseUrl,
 			@Value("${AUTHTEST_REPORT_PATH:authtest-report.txt}") Path reportPath) {
 		this.endpointService = endpointService;
 		this.authenticationConfigService = authenticationConfigService;
@@ -47,7 +49,10 @@ public class ApiAuthtestApplication implements CommandLineRunner {
 	}
 
 	public static void main(String[] args) {
-		SpringApplication.run(ApiAuthtestApplication.class, args);
+		ConfigurableApplicationContext context = SpringApplication.run(ApiAuthtestApplication.class, args);
+		int exitCode = SpringApplication.exit(context,
+				() -> context.getBean(ApiAuthtestApplication.class).exitCode);
+		System.exit(exitCode);
 	}
 
 	Map<String, String> pathParameters = Map.of(
@@ -61,9 +66,12 @@ public class ApiAuthtestApplication implements CommandLineRunner {
 		List<Endpoint> endpoints = endpointService.readEndpoints(openApiSpec);
 		AuthenticationConfig authentication = authenticationConfigService.read();
 		ObjectAccessConfig objectAccess = objectAccessConfigService.read(authentication, endpoints);
-		Path generatedReport = endpointExecutionService.execute(
+		var result = endpointExecutionService.executeWithResult(
 				authentication, objectAccess, endpoints, baseUrl, pathParameters, reportPath);
-		System.out.println("Report written to " + generatedReport);
+		System.out.println("Report written to " + result.reportPath());
+		result.failureReportPath().ifPresent(path ->
+				System.out.println("Failure report written to " + path));
+		exitCode = result.failed() ? 1 : 0;
 	}
 
 }

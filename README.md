@@ -27,6 +27,14 @@ sufixo numérico. O relatório registra usuário, roles, endpoints, status HTTP,
 headers e corpo das respostas, sem incluir senhas ou tokens. Cada execução
 mantém os relatórios das execuções anteriores.
 
+Se uma autenticação falhar, uma chamada esperada como permitida receber um
+status 4xx, uma chamada esperada como negada receber 2xx, ou qualquer chamada
+receber 5xx, o processo termina com código `1` e cria também
+`authtest-fails-yyyyMMddTHHmmss.SSS.txt` no mesmo diretório. Esse relatório reúne
+os detalhes das falhas, incluindo headers e corpos das requisições e respostas.
+Por isso, ele pode conter senhas e tokens; trate-o como informação sensível e
+não o compartilhe sem revisar/remover esses dados.
+
 A ferramenta usa por padrão a especificação OpenAPI em `openapi.yaml`, alinhada
 ao `secure-api` (`GET /object/{id}`), e aponta para `http://localhost:8091`.
 No Docker Compose, a URL interna é `http://secure-api:8080`.
@@ -119,7 +127,9 @@ configura as senhas das contas importadas a partir de `AUTHTEST_USER_PASSWORD`,
 necessário e preenche os atributos básicos do perfil exigidos para o login por
 senha. Para executar os testes após iniciar os serviços, use
 `docker compose --profile test run --rm api-authtest`. O relatório fica em
-`scripts/setup/reports/authtest-report-<timestamp>.txt`. O runner usa UID/GID
+`scripts/setup/reports/authtest-report-<timestamp>.txt`; quando há falhas, o
+relatório complementar `authtest-fails-<timestamp>.txt` fica no mesmo diretório.
+O runner usa UID/GID
 `1000` por padrão para permitir a gravação no diretório montado; defina
 `AUTHTEST_UID` e `AUTHTEST_GID` conforme o usuário local, se necessário. Esse Compose usa
 credenciais locais de desenvolvimento por padrão; configure as variáveis de

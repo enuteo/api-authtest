@@ -18,7 +18,7 @@ public class CallService {
 
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
-	public HttpResponse<String> call(
+	public HttpCallResult call(
 			Endpoint endpoint,
 			String baseUrl,
 			Map<String, String> pathParameters,
@@ -33,7 +33,7 @@ public class CallService {
 		return callRequest(endpoint, baseUrl, pathParameters, queryParameters, headers, body, bearerToken);
 	}
 
-	public HttpResponse<String> callWithoutAuthentication(
+	public HttpCallResult callWithoutAuthentication(
 			Endpoint endpoint,
 			String baseUrl,
 			Map<String, String> pathParameters,
@@ -44,7 +44,7 @@ public class CallService {
 		return callRequest(endpoint, baseUrl, pathParameters, queryParameters, headers, body, null);
 	}
 
-	private HttpResponse<String> callRequest(
+	private HttpCallResult callRequest(
 			Endpoint endpoint,
 			String baseUrl,
 			Map<String, String> pathParameters,
@@ -91,7 +91,9 @@ public class CallService {
 			requestBuilder.header("Content-Type", "application/json");
 		}
 
-		return httpClient.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+		HttpRequest request = requestBuilder.build();
+		return new HttpCallResult(
+				httpClient.send(request, HttpResponse.BodyHandlers.ofString()), body);
 
 	}
 

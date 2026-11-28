@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ class AuthenticationServiceTests {
 	private final List<String> authorizationHeaders = new CopyOnWriteArrayList<>();
 	private final List<String> anonymousAuthorizationHeaders = new CopyOnWriteArrayList<>();
 	private final List<String> requestPaths = new CopyOnWriteArrayList<>();
+	private final AtomicInteger authenticationStatus = new AtomicInteger(200);
+	private final AtomicInteger authenticatedRequestStatus = new AtomicInteger(200);
 
 	@BeforeEach
 	void startServer() throws IOException {
@@ -40,8 +43,12 @@ class AuthenticationServiceTests {
 			loginBodies.add(body);
 			String username = body.contains("\"yaml-user\"") ? "yaml-user"
 					: body.contains("\"yaml-admin\"") ? "yaml-admin" : "yaml-notuser";
-			writeResponse(exchange, 200, "{\"access_token\":\"token-" + username
-					+ "\",\"token_type\":\"Bearer\",\"expires_in\":300}");
+			int status = authenticationStatus.get();
+			String response = status >= 200 && status < 300
+					? "{\"access_token\":\"token-" + username
+							+ "\",\"token_type\":\"Bearer\",\"expires_in\":300}"
+					: "{\"error\":\"login failed\"}";
+			writeResponse(exchange, status, response);
 		});
 		server.createContext("/object", exchange -> {
 			requestPaths.add(exchange.getRequestURI().getPath());
@@ -52,7 +59,8 @@ class AuthenticationServiceTests {
 				authorizationHeaders.add(authorization);
 			}
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
-			writeResponse(exchange, authorization == null ? 407 : 200,
+			int status = authorization == null ? 407 : authenticatedRequestStatus.get();
+			writeResponse(exchange, status,
 					authorization == null ? "{\"error\":\"unauthorized\"}" : "{\"id\":1}");
 		});
 		server.start();
@@ -96,12 +104,13 @@ class AuthenticationServiceTests {
 				new Endpoint("/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole")),
 				new Endpoint("/object/{id}", "GET", "getObjectById", "Get another object", List.of("objectrole")));
 
-		Path reportPath = executionService.execute(
+		ExecutionResult executionResult = executionService.executeWithResult(
 				config,
 				endpoints,
 				"http://localhost:" + server.getAddress().getPort(),
 				Map.of("id", "1"),
 				tempDir.resolve("authtest-report.txt"));
+		Path reportPath = executionResult.reportPath();
 
 		assertEquals(List.of(
 				new AuthenticationUser("yaml-user", "user-password", List.of("user", "objectrole"), List.of(1L, 2L)),
@@ -137,6 +146,17 @@ class AuthenticationServiceTests {
 		assertTrue(report.contains("{\"id\":1}"));
 		assertTrue(report.contains("{\"error\":\"unauthorized\"}"));
 		assertTrue(report.contains("content-type: application/json"));
+		assertTrue(executionResult.failed());
+		Path failureReportPath = executionResult.failureReportPath().orElseThrow();
+		assertTrue(failureReportPath.getFileName().toString()
+				.matches("authtest-fails-\\d{8}T\\d{6}\\.\\d{3}\\.txt"));
+		String failureReport = Files.readString(failureReportPath);
+		assertTrue(failureReport.contains("User: yaml-notuser"));
+		assertTrue(failureReport.contains("Endpoint: GET /object/{id}"));
+		assertTrue(failureReport.contains("Expected HTTP status: 401"));
+		assertTrue(failureReport.contains("Actual HTTP status: 200"));
+		assertTrue(failureReport.contains("Authorization:"));
+		assertTrue(failureReport.contains("{\"id\":1}"));
 
 		Path secondReport = executionService.execute(
 				config,
@@ -146,8 +166,80 @@ class AuthenticationServiceTests {
 				tempDir.resolve("authtest-report.txt"));
 		assertTrue(!reportPath.equals(secondReport));
 		try (var reportFiles = Files.list(tempDir)) {
-			assertEquals(2, reportFiles.count());
+			assertEquals(4, reportFiles.count());
 		}
+	}
+
+	@Test
+	void reportsClientErrorWhenSuccessWasExpected() throws Exception {
+		authenticatedRequestStatus.set(403);
+		AuthenticationConfig config = singleUserConfig();
+		Endpoint endpoint = new Endpoint(
+				"/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole"));
+		EndpointExecutionService executionService = new EndpointExecutionService(
+				new AuthenticationService(), new CallService());
+
+		ExecutionResult result = executionService.executeWithResult(
+				config,
+				List.of(endpoint),
+				baseUrl(),
+				Map.of("id", "1"),
+				tempDir.resolve("authtest-report.txt"));
+
+		assertTrue(result.failed());
+		String failureReport = Files.readString(result.failureReportPath().orElseThrow());
+		assertTrue(failureReport.contains("Expected HTTP status: 200"));
+		assertTrue(failureReport.contains("Actual HTTP status: 403"));
+		assertTrue(failureReport.contains("Authorization:"));
+		assertTrue(failureReport.contains("{\"id\":1}"));
+	}
+
+	@Test
+	void reportsServerErrors() throws Exception {
+		authenticatedRequestStatus.set(503);
+		AuthenticationConfig config = singleUserConfig();
+		Endpoint endpoint = new Endpoint(
+				"/object/{id}", "GET", "getObjectById", "Get object", List.of("objectrole"));
+		EndpointExecutionService executionService = new EndpointExecutionService(
+				new AuthenticationService(), new CallService());
+
+		ExecutionResult result = executionService.executeWithResult(
+				config,
+				List.of(endpoint),
+				baseUrl(),
+				Map.of("id", "1"),
+				tempDir.resolve("authtest-report.txt"));
+
+		assertTrue(result.failed());
+		String failureReport = Files.readString(result.failureReportPath().orElseThrow());
+		assertTrue(failureReport.contains("Actual HTTP status: 503"));
+		assertTrue(failureReport.contains("Endpoint: GET /object/{id}"));
+	}
+
+	@Test
+	void authenticationFailureProducesFailureReportAndFailedResult() throws Exception {
+		authenticationStatus.set(401);
+		AuthenticationConfig config = singleUserConfig();
+		EndpointExecutionService executionService = new EndpointExecutionService(
+				new AuthenticationService(), new CallService());
+
+		ExecutionResult result = executionService.executeWithResult(
+				config,
+				List.of(),
+				baseUrl(),
+				Map.of("id", "1"),
+				tempDir.resolve("authtest-report.txt"));
+
+		assertTrue(result.failed());
+		String failureReport = Files.readString(result.failureReportPath().orElseThrow());
+		assertTrue(failureReport.contains("User: test-user"));
+		assertTrue(failureReport.contains("Endpoint: POST " + config.url()));
+		assertTrue(failureReport.contains("HTTP status: 401"));
+		assertTrue(failureReport.toLowerCase().contains("content-type: application/json"));
+		assertTrue(failureReport.contains("\"username\":\"test-user\""));
+		assertTrue(failureReport.contains("\"password\":\"test-password\""));
+		assertTrue(failureReport.contains("{\"error\":\"login failed\"}"));
+		assertTrue(requestPaths.isEmpty());
 	}
 
 	@Test
@@ -183,5 +275,16 @@ class AuthenticationServiceTests {
 		try (var output = exchange.getResponseBody()) {
 			output.write(response);
 		}
+	}
+
+	private AuthenticationConfig singleUserConfig() {
+		return new AuthenticationConfig(
+				"http://localhost:" + server.getAddress().getPort() + "/auth/login",
+				List.of(new AuthenticationUser(
+						"test-user", "test-password", List.of("objectrole"), List.of(1L))));
+	}
+
+	private String baseUrl() {
+		return "http://localhost:" + server.getAddress().getPort();
 	}
 }

@@ -1,0 +1,85 @@
+User: user
+Endpoint: GET /object/{id}
+Expected HTTP status: 403
+Actual HTTP status: 200
+Failure: expected denial but received 2xx
+Request URL: http://localhost:8070/object/2
+Request headers:
+  Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIxc0Z4alBkOFlaN082RnoydG4wNWlmaFlZaG54cF91RUw3WFdJOWVJNjZFIn0.eyJleHAiOjE3OTU5MDM0NDMsImlhdCI6MTc5NTkwMzE0MywianRpIjoib25ydHJvOjdjODhhMGQ0LWFiMGMtZmQ1NC01MmJiLTY3NmUzZWYxMTgyZiIsImlzcyI6Imh0dHA6Ly9rZXljbG9hazo4MDgwL3JlYWxtcy9hdXRodGVzdCIsInN1YiI6ImE3ZDQ1NjcyLWQzNWQtNGY3OC1hOTY4LWFmN2YxYzUwYzQ5ZSIsInR5cCI6IkJlYXJlciIsImF6cCI6ImF1dGgtYXBpLXRlc3QiLCJzaWQiOiI4YzE0MzI5ZC0zYTU3LTk5YzQtNThjYS1iMWI0ZjJkNTJiY2MiLCJhY3IiOiIxIiwicmVhbG1fYWNjZXNzIjp7InJvbGVzIjpbIm9iamVjdHJvbGUiLCJ1c2VyIl19LCJzY29wZSI6ImVtYWlsIHByb2ZpbGUiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwibmFtZSI6IlRlc3QgVXNlciIsInByZWZlcnJlZF91c2VybmFtZSI6InVzZXIiLCJnaXZlbl9uYW1lIjoiVGVzdCIsImZhbWlseV9uYW1lIjoiVXNlciIsImVtYWlsIjoidXNlckBleGFtcGxlLnRlc3QifQ.NjBDrJgP9ZGJlIIawmxY6_wnifiPHyTHH5JMpUxGuXsQ0j908L9T4aeDo3L2Oa1X6qX2oGan4cdNi1VcoIiR8tdwmvHvAbXegKsz5cIvJsENSjODrpL7wpYcESmVzBbDbUyNWfZhWFXWIC12cYkKpRXSMbRsUZWWn8angLgoS7muTAqBlcuHVJZKgxaLCTCdJn2jQPootPWoGXPhI2rjqFqQcM3O25Cpq3VFKKc-6cHDIFDCtkN6zhQOREibIgkK6m2IaYb9lzdHEE7k8eoxW-LGLuVCijartp3_Jueaez_eblC3HpQa42aAU51HqRywA6SG1ZtEHtqLFV2ORrIT4A
+Request body:
+(empty)
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 21:59:03 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}
+
+User: notuser
+Endpoint: GET /object/{id}
+Expected HTTP status: 401
+Actual HTTP status: 200
+Failure: expected denial but received 2xx
+Request URL: http://localhost:8070/object/1
+Request headers:
+  Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIxc0Z4alBkOFlaN082RnoydG4wNWlmaFlZaG54cF91RUw3WFdJOWVJNjZFIn0.eyJleHAiOjE3OTU5MDM0NDMsImlhdCI6MTc5NTkwMzE0MywianRpIjoib25ydHJvOmYxNThhNTVlLTk5NzktMmJhMy01YzUzLTRjNjY3ODRiZTcwMCIsImlzcyI6Imh0dHA6Ly9rZXljbG9hazo4MDgwL3JlYWxtcy9hdXRodGVzdCIsInN1YiI6IjhjMDQzMjAxLTM4MTMtNDFkOC05N2JiLWMxYjg1Mjc5YTIwYyIsInR5cCI6IkJlYXJlciIsImF6cCI6ImF1dGgtYXBpLXRlc3QiLCJzaWQiOiJjMzRiYTA0Yi1jOGNiLTY1YmUtY2U0My0zNWJlYjYxYThiYzUiLCJhY3IiOiIxIiwic2NvcGUiOiJlbWFpbCBwcm9maWxlIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJUZXN0IE5vIFJvbGVzIiwicHJlZmVycmVkX3VzZXJuYW1lIjoibm90dXNlciIsImdpdmVuX25hbWUiOiJUZXN0IiwiZmFtaWx5X25hbWUiOiJObyBSb2xlcyIsImVtYWlsIjoibm90dXNlckBleGFtcGxlLnRlc3QifQ.UWkkU7eFAkwMcOsYKCvW0D2NIRZGLpxSUc3Mb-R0BxjNTzqVJOhjiq9e2OIJOxSC7_qvnPnLmlw96ZkHN5SCMvARqVw5ANi6sMuI59Wvy6LYS0ky7_0YURiFbJQT8SdxQkowv0BGNebtTk3FX8N-WQLkxeyG3rQm13z8jJLuThwOJA7KGfZnNyyz2yfHrQiOq-ygn6yybWM4c-kqo5CM9TAuuLPJpLR11eEUfVAC5-MM-n6f2FlP6NPI1cU39MkqfLMnYzPZwP-ZwWzF-Je3xNBUrmf-5iI_6J0-BcDLkDfZkDsgaKQ1vLCXt9amQKXCXgmO4mpOeNDh9trhi2y2Uw
+Request body:
+(empty)
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 21:59:03 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":1,"name":"First object"}
+
+User: notuser
+Endpoint: GET /object/{id}
+Expected HTTP status: 401
+Actual HTTP status: 200
+Failure: expected denial but received 2xx
+Request URL: http://localhost:8070/object/2
+Request headers:
+  Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICIxc0Z4alBkOFlaN082RnoydG4wNWlmaFlZaG54cF91RUw3WFdJOWVJNjZFIn0.eyJleHAiOjE3OTU5MDM0NDMsImlhdCI6MTc5NTkwMzE0MywianRpIjoib25ydHJvOmYxNThhNTVlLTk5NzktMmJhMy01YzUzLTRjNjY3ODRiZTcwMCIsImlzcyI6Imh0dHA6Ly9rZXljbG9hazo4MDgwL3JlYWxtcy9hdXRodGVzdCIsInN1YiI6IjhjMDQzMjAxLTM4MTMtNDFkOC05N2JiLWMxYjg1Mjc5YTIwYyIsInR5cCI6IkJlYXJlciIsImF6cCI6ImF1dGgtYXBpLXRlc3QiLCJzaWQiOiJjMzRiYTA0Yi1jOGNiLTY1YmUtY2U0My0zNWJlYjYxYThiYzUiLCJhY3IiOiIxIiwic2NvcGUiOiJlbWFpbCBwcm9maWxlIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJUZXN0IE5vIFJvbGVzIiwicHJlZmVycmVkX3VzZXJuYW1lIjoibm90dXNlciIsImdpdmVuX25hbWUiOiJUZXN0IiwiZmFtaWx5X25hbWUiOiJObyBSb2xlcyIsImVtYWlsIjoibm90dXNlckBleGFtcGxlLnRlc3QifQ.UWkkU7eFAkwMcOsYKCvW0D2NIRZGLpxSUc3Mb-R0BxjNTzqVJOhjiq9e2OIJOxSC7_qvnPnLmlw96ZkHN5SCMvARqVw5ANi6sMuI59Wvy6LYS0ky7_0YURiFbJQT8SdxQkowv0BGNebtTk3FX8N-WQLkxeyG3rQm13z8jJLuThwOJA7KGfZnNyyz2yfHrQiOq-ygn6yybWM4c-kqo5CM9TAuuLPJpLR11eEUfVAC5-MM-n6f2FlP6NPI1cU39MkqfLMnYzPZwP-ZwWzF-Je3xNBUrmf-5iI_6J0-BcDLkDfZkDsgaKQ1vLCXt9amQKXCXgmO4mpOeNDh9trhi2y2Uw
+Request body:
+(empty)
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 21:59:03 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}
+
+User: (unauthenticated)
+Endpoint: GET /object/{id}
+Expected HTTP status: 407
+Actual HTTP status: 200
+Failure: expected denial but received 2xx
+Request URL: http://localhost:8070/object/1
+Request headers:
+  (none)
+Request body:
+(empty)
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 21:59:03 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":1,"name":"First object"}
+
+User: (unauthenticated)
+Endpoint: GET /object/{id}
+Expected HTTP status: 407
+Actual HTTP status: 200
+Failure: expected denial but received 2xx
+Request URL: http://localhost:8070/object/2
+Request headers:
+  (none)
+Request body:
+(empty)
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 21:59:03 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}
+

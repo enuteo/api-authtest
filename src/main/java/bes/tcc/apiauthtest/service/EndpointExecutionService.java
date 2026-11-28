@@ -31,6 +31,8 @@ import org.springframework.stereotype.Service;
 public class EndpointExecutionService {
 	private static final DateTimeFormatter REPORT_TIMESTAMP =
 			DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSSSSSSSS'Z'").withZone(ZoneOffset.UTC);
+	private static final DateTimeFormatter FAILURE_REPORT_TIMESTAMP =
+			DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSS").withZone(ZoneId.systemDefault());
 
 	private final AuthenticationService authenticationService;
 	private final CallService callService;
@@ -49,6 +51,16 @@ public class EndpointExecutionService {
 		return execute(config, ObjectAccessConfig.empty(), endpoints, baseUrl, pathParameters, reportPath);
 	}
 
+	public ExecutionResult executeWithResult(
+			AuthenticationConfig config,
+			List<Endpoint> endpoints,
+			String baseUrl,
+			Map<String, String> pathParameters,
+			Path reportPath) throws IOException, InterruptedException {
+		return executeWithResult(
+				config, ObjectAccessConfig.empty(), endpoints, baseUrl, pathParameters, reportPath);
+	}
+
 	/**
 	 * Executa cada operação com cada usuário. Nas operações com objetos declarados na configuração
 	 * de BOLA (objects.yaml), cada usuário chama cada objeto, e o relatório registra o dono e o acesso
@@ -62,12 +74,24 @@ public class EndpointExecutionService {
 			String baseUrl,
 			Map<String, String> pathParameters,
 			Path reportPath) throws IOException, InterruptedException {
+		return executeWithResult(config, objectAccess, endpoints, baseUrl, pathParameters, reportPath)
+				.reportPath();
+	}
+
+	public ExecutionResult executeWithResult(
+			AuthenticationConfig config,
+			ObjectAccessConfig objectAccess,
+			List<Endpoint> endpoints,
+			String baseUrl,
+			Map<String, String> pathParameters,
+			Path reportPath) throws IOException, InterruptedException {
 		Instant runInstant = Instant.now();
 		StringBuilder report = new StringBuilder()
 				.append("API Authtest execution report\n")
 				.append("Generated: ")
 				.append(OffsetDateTime.ofInstant(runInstant, ZoneId.systemDefault())).append('\n')
 				.append("Base URL: ").append(baseUrl).append("\n\n");
+		StringBuilder failures = new StringBuilder();
 		Path generatedReport;
 
 		try {
@@ -79,10 +103,11 @@ public class EndpointExecutionService {
 				try {
 					token = authenticationService.authenticate(config, user);
 					report.append("Authentication: successful\n");
-				} catch (IOException | IllegalStateException exception) {
+				} catch (AuthenticationFailureException exception) {
 					report.append("Authentication: failed\n")
 							.append("Error: ").append(exception.getMessage()).append("\n\n");
-					throw exception;
+					appendAuthenticationFailure(failures, user, config, exception);
+					continue;
 				}
 
 				for (Endpoint endpoint : endpoints) {
@@ -97,13 +122,13 @@ public class EndpointExecutionService {
 						}
 						for (Map<String, String> requestPathParameters : userPathParameters) {
 							callAuthenticated(report, user, token, endpoint, baseUrl,
-									requestPathParameters, null, null);
+									requestPathParameters, null, null, failures);
 						}
 						continue;
 					}
 					for (ObjectInstance object : rule.get().objects()) {
 						callAuthenticated(report, user, token, endpoint, baseUrl,
-								object.pathParameters(), object.queryParameters(), object);
+								object.pathParameters(), object.queryParameters(), object, failures);
 					}
 				}
 				report.append('\n');
@@ -115,18 +140,21 @@ public class EndpointExecutionService {
 			for (Endpoint endpoint : endpoints) {
 				Optional<ObjectAccessRule> rule = objectAccess.ruleFor(endpoint);
 				if (rule.isEmpty()) {
-					callUnauthenticated(report, endpoint, baseUrl, pathParameters, null, null);
+					callUnauthenticated(report, endpoint, baseUrl, pathParameters, null, null, failures);
 					continue;
 				}
 				for (ObjectInstance object : rule.get().objects()) {
 					callUnauthenticated(report, endpoint, baseUrl,
-							object.pathParameters(), object.queryParameters(), object);
+							object.pathParameters(), object.queryParameters(), object, failures);
 				}
 			}
 		} finally {
 			generatedReport = writeReport(reportPath, runInstant, report.toString());
 		}
-		return generatedReport;
+		Optional<Path> failureReportPath = failures.isEmpty()
+				? Optional.empty()
+				: Optional.of(writeFailureReport(reportPath, runInstant, failures.toString()));
+		return new ExecutionResult(generatedReport, failureReportPath, !failures.isEmpty());
 	}
 
 	private void callAuthenticated(
@@ -137,7 +165,8 @@ public class EndpointExecutionService {
 			String baseUrl,
 			Map<String, String> pathParameters,
 			Map<String, String> queryParameters,
-			ObjectInstance object) throws IOException, InterruptedException {
+			ObjectInstance object,
+			StringBuilder failures) throws IOException, InterruptedException {
 		appendEndpoint(report, endpoint);
 		if (object == null && endpoint.getUrl().contains("{id}")) {
 			report.append("Objects: ").append(user.objects()).append('\n');
@@ -154,7 +183,7 @@ public class EndpointExecutionService {
 		}
 		report.append('\n');
 		try {
-			HttpResponse<String> response = callService.call(
+			HttpCallResult result = callService.call(
 					endpoint,
 					baseUrl,
 					pathParameters,
@@ -162,7 +191,9 @@ public class EndpointExecutionService {
 					null,
 					null,
 					token.accessToken());
+			HttpResponse<String> response = result.response();
 			appendResponse(report, response, true);
+			appendIfFailure(failures, user.username(), endpoint, expectedStatus, result);
 			System.out.printf("User %s (%s) -> %s %s: HTTP %d%s%n",
 					user.username(), String.join(",", user.roles()), endpoint.getMethod(),
 					endpoint.getUrl(), response.statusCode(), consoleObjectSuffix(object, expected));
@@ -179,7 +210,8 @@ public class EndpointExecutionService {
 			String baseUrl,
 			Map<String, String> pathParameters,
 			Map<String, String> queryParameters,
-			ObjectInstance object) throws IOException, InterruptedException {
+			ObjectInstance object,
+			StringBuilder failures) throws IOException, InterruptedException {
 		appendEndpoint(report, endpoint);
 		String expected = null;
 		if (object != null) {
@@ -188,9 +220,11 @@ public class EndpointExecutionService {
 		}
 		report.append("Expected HTTP status: 407 (não há autenticação)\n");
 		try {
-			HttpResponse<String> response = callService.callWithoutAuthentication(
+			HttpCallResult result = callService.callWithoutAuthentication(
 					endpoint, baseUrl, pathParameters, queryParameters, null, null);
+			HttpResponse<String> response = result.response();
 			appendResponse(report, response, false);
+			appendIfFailure(failures, "(unauthenticated)", endpoint, 407, result);
 			System.out.printf("User unauthenticated (no roles) -> %s %s: HTTP %d%s%n",
 					endpoint.getMethod(), endpoint.getUrl(), response.statusCode(),
 					consoleObjectSuffix(object, expected));
@@ -271,6 +305,84 @@ public class EndpointExecutionService {
 						: response.body() + "\n");
 	}
 
+	private void appendIfFailure(
+			StringBuilder failures,
+			String username,
+			Endpoint endpoint,
+			int expectedStatus,
+			HttpCallResult result) {
+		HttpResponse<String> response = result.response();
+		int actualStatus = response.statusCode();
+		boolean expectedSuccess = expectedStatus == 200;
+		boolean actualSuccess = actualStatus >= 200 && actualStatus < 300;
+		boolean failed = actualStatus >= 500
+				|| (expectedSuccess && actualStatus >= 400 && actualStatus < 500)
+				|| (!expectedSuccess && actualSuccess);
+		if (!failed) {
+			return;
+		}
+
+		String failureReason = actualStatus >= 500
+				? "server error (5xx)"
+				: expectedSuccess ? "expected 2xx but received 4xx" : "expected denial but received 2xx";
+		failures.append("User: ").append(username).append('\n')
+				.append("Endpoint: ").append(endpoint.getMethod()).append(' ')
+				.append(endpoint.getUrl()).append('\n')
+				.append("Expected HTTP status: ").append(expectedStatus).append('\n')
+				.append("Actual HTTP status: ").append(actualStatus).append('\n')
+				.append("Failure: ").append(failureReason).append('\n')
+				.append("Request URL: ").append(response.uri()).append('\n')
+				.append("Request headers:\n");
+		appendHeaders(failures, response.request().headers().map());
+		failures.append("Request body:\n")
+				.append(result.requestBody() == null || result.requestBody().isEmpty()
+						? "(empty)\n"
+						: result.requestBody() + "\n")
+				.append("Response headers:\n");
+		appendHeaders(failures, response.headers().map());
+		failures.append("Response body:\n")
+				.append(response.body() == null || response.body().isEmpty()
+						? "(empty)\n\n"
+						: response.body() + "\n\n");
+	}
+
+	private void appendAuthenticationFailure(
+			StringBuilder failures,
+			AuthenticationUser user,
+			AuthenticationConfig config,
+			AuthenticationFailureException exception) {
+		String requestUrl = exception.requestUrl() == null ? config.url() : exception.requestUrl();
+		failures.append("User: ").append(user.username()).append('\n')
+				.append("Endpoint: POST ").append(requestUrl).append('\n')
+				.append("Authentication: failed\n")
+				.append("Error: ").append(exception.getMessage()).append('\n');
+		if (exception.responseStatus() != null) {
+			failures.append("HTTP status: ").append(exception.responseStatus()).append('\n');
+		}
+		failures.append("Request URL: ").append(requestUrl).append('\n')
+				.append("Request headers:\n");
+		appendHeaders(failures, exception.requestHeaders());
+		failures.append("Request body:\n")
+				.append(exception.requestBody() == null || exception.requestBody().isEmpty()
+						? "(empty)\n"
+						: exception.requestBody() + "\n")
+				.append("Response headers:\n");
+		appendHeaders(failures, exception.responseHeaders());
+		failures.append("Response body:\n")
+				.append(exception.responseBody() == null || exception.responseBody().isEmpty()
+						? "(empty)\n\n"
+						: exception.responseBody() + "\n\n");
+	}
+
+	private void appendHeaders(StringBuilder destination, Map<String, List<String>> headers) {
+		if (headers.isEmpty()) {
+			destination.append("  (none)\n");
+			return;
+		}
+		headers.forEach((name, values) -> destination.append("  ")
+				.append(name).append(": ").append(String.join(", ", values)).append('\n'));
+	}
+
 	private List<Map<String, String>> pathParametersForUser(
 			Endpoint endpoint, Map<String, String> defaults, List<Long> objectIds) {
 		if (!endpoint.getUrl().contains("{id}")) {
@@ -303,6 +415,27 @@ public class EndpointExecutionService {
 				return candidate;
 			} catch (FileAlreadyExistsException exception) {
 				// Add a suffix if two executions happen to share the same timestamp.
+			}
+		}
+	}
+
+	private Path writeFailureReport(Path configuredPath, Instant runInstant, String content) throws IOException {
+		Path absolutePath = configuredPath.toAbsolutePath();
+		Path parent = absolutePath.getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+
+		for (int collision = 0; ; collision++) {
+			String fileName = "authtest-fails-"
+					+ FAILURE_REPORT_TIMESTAMP.format(runInstant.plusMillis(collision)) + ".txt";
+			Path candidate = absolutePath.resolveSibling(fileName);
+			try {
+				Files.writeString(candidate, content, StandardCharsets.UTF_8,
+						StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+				return candidate;
+			} catch (FileAlreadyExistsException exception) {
+				// Advance the timestamp by one millisecond if another run used the same name.
 			}
 		}
 	}
