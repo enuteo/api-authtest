@@ -8,7 +8,7 @@ Na pasta `tcc`, execute:
 ./api-authtest/scripts/setup/doc/build-images.sh
 ```
 
-O script compila os quatro projetos e cria imagens locais com a tag `local`.
+O script compila os sete projetos e cria imagens locais com a tag `local`.
 Para usar outra tag, defina `IMAGE_TAG`, por exemplo `IMAGE_TAG=dev ./build-images.sh`.
 
 ## Subir os serviços
@@ -35,15 +35,24 @@ imagens `tcc/*:local` se necessário e inclui PostgreSQL e Keycloak com o realm
 
 | Serviço | Porta local |
 |---|---:|
-| no-secure-api | 8070 |
+| crapi | 8070 |
+| no-roles-api | 8071 |
+| no-roles-no-validation-api | 8072 |
+| no-validation-api | 8073 |
 | secure-api | 8091 |
 | auth-api | 8092 |
+
+As quatro APIs inseguras publicam o mesmo `GET /object/{id}` e consultam a
+tabela `base_objects`. `crapi` não exige autenticação; `no-roles-api` exige
+JWT e valida acesso ao objeto, mas não roles; `no-roles-no-validation-api`
+valida apenas o JWT; `no-validation-api` valida JWT e a role `objectrole`, mas
+não acesso ao objeto. Use as portas listadas acima.
 
 `api-authtest` é um utilitário de execução única, não um servidor HTTP. Ele é
 incluído no Compose completo como perfil opcional e autentica as contas
 configuradas em `api-authtest/src/main/resources/users.yaml`. Para endpoints
 com `{id}`, a chave `objects` de cada conta define os IDs consultados. Os
-serviços `no-secure-api` e `secure-api` usam `base_objects`, que possui
+serviços inseguros e `secure-api` usam `base_objects`, que possui
 `owner_id`. A tabela `app_users` relaciona o nome do usuário do JWT ao seu ID,
 e `user_hierarchy` registra pares `(user_id, manager_id)` para a consulta
 recursiva da hierarquia:

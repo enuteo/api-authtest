@@ -84,10 +84,10 @@ services:
     depends_on:
       - keycloak
 
-  no-secure-api:
-    image: tcc/no-secure-api:${IMAGE_TAG:-local}
+  crapi:
+    image: tcc/crapi:${IMAGE_TAG:-local}
     build:
-      context: ../../../no-secure-api
+      context: ../../../no-secure-api/crapi
     pull_policy: build
     depends_on:
       base-objects-init:
@@ -98,6 +98,65 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
     ports:
       - "8070:8080"
+
+  no-roles-api:
+    image: tcc/no-roles-api:${IMAGE_TAG:-local}
+    build:
+      context: ../../../no-secure-api/no-roles-api
+    pull_policy: build
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+      keycloak-provision:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/authtest
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/authtest/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-auth-api-test}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    ports:
+      - "8071:8080"
+
+  no-roles-no-validation-api:
+    image: tcc/no-roles-no-validation-api:${IMAGE_TAG:-local}
+    build:
+      context: ../../../no-secure-api/no-roles-no-validation-api
+    pull_policy: build
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+      keycloak-provision:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/authtest
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/authtest/protocol/openid-connect/certs
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    ports:
+      - "8072:8080"
+
+  no-validation-api:
+    image: tcc/no-validation-api:${IMAGE_TAG:-local}
+    build:
+      context: ../../../no-secure-api/no-validation-api
+    pull_policy: build
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+      keycloak-provision:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/authtest
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/authtest/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-auth-api-test}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    ports:
+      - "8073:8080"
 
   secure-api:
     image: tcc/secure-api:${IMAGE_TAG:-local}
@@ -144,7 +203,7 @@ services:
     profiles:
       - test
     depends_on:
-      - no-secure-api
+      - crapi
       - auth-api
     environment:
       AUTHTEST_BASE_URL: http://secure-api:8080

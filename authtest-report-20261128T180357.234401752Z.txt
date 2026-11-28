@@ -1,0 +1,131 @@
+API Authtest execution report
+Generated: 2026-11-28T15:03:57.234401752-03:00
+Base URL: http://localhost:8070
+
+User: user
+Roles: user, objectrole
+Authentication: successful
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: ALLOWED (owner)
+Expected HTTP status: 200
+Request URL: http://localhost:8070/object/1
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":1,"name":"First object"}
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: DENIED (not owner)
+Expected HTTP status: 403 (não tem permissão de acessar o recurso)
+Request URL: http://localhost:8070/object/2
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}
+
+User: admin
+Roles: admin, objectrole
+Authentication: successful
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: ALLOWED (shared with user)
+Expected HTTP status: 200
+Request URL: http://localhost:8070/object/1
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":1,"name":"First object"}
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: ALLOWED (owner)
+Expected HTTP status: 200
+Request URL: http://localhost:8070/object/2
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}
+
+User: notuser
+Roles: 
+Authentication: successful
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: DENIED (not owner)
+Expected HTTP status: 401 (não autorizado a funcionalidade)
+Request URL: http://localhost:8070/object/1
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":1,"name":"First object"}
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: DENIED (not owner)
+Expected HTTP status: 401 (não autorizado a funcionalidade)
+Request URL: http://localhost:8070/object/2
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}
+
+User: (unauthenticated)
+Roles: none
+Authentication: not attempted; no bearer token sent
+
+Endpoint: GET /object/{id}
+Object: objeto-do-user (owner: user; shared with: admin)
+Expected access: DENIED (no credentials)
+Expected HTTP status: 407 (não há autenticação)
+Request URL: http://localhost:8070/object/1
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":1,"name":"First object"}
+
+Endpoint: GET /object/{id}
+Object: objeto-do-admin (owner: admin)
+Expected access: DENIED (no credentials)
+Expected HTTP status: 407 (não há autenticação)
+Request URL: http://localhost:8070/object/2
+HTTP version: HTTP_1_1
+HTTP status: 200
+Response headers:
+  content-type: application/json
+  date: Sat, 28 Nov 2026 18:03:58 GMT
+  transfer-encoding: chunked
+Response body:
+{"id":2,"name":"Second object"}

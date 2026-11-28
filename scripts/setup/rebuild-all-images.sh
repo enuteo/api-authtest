@@ -4,11 +4,14 @@ set -Eeuo pipefail
 SETUP_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 TCC_ROOT="$(cd -- "$SETUP_ROOT/../../.." && pwd)"
 BUILD_SCRIPT="$SETUP_ROOT/doc/build-images.sh"
-IMAGE_TAG="${IMAGE_TAG:-latest}"
+IMAGE_TAG="${IMAGE_TAG:-local}"
 SERVICES=(
   api-authtest
   auth-api
-  no-secure-api
+  crapi
+  no-roles-api
+  no-roles-no-validation-api
+  no-validation-api
   secure-api
 )
 
@@ -23,7 +26,16 @@ if [[ ! -x "$BUILD_SCRIPT" ]]; then
 fi
 
 for service in "${SERVICES[@]}"; do
-  if [[ ! -f "$TCC_ROOT/$service/Dockerfile" ]]; then
+  case "$service" in
+    crapi|no-roles-api|no-roles-no-validation-api|no-validation-api)
+      service_dir="$TCC_ROOT/no-secure-api/$service"
+      ;;
+    *)
+      service_dir="$TCC_ROOT/$service"
+      ;;
+  esac
+
+  if [[ ! -f "$service_dir/Dockerfile" ]]; then
     echo "Dockerfile not found for service: $service" >&2
     exit 1
   fi

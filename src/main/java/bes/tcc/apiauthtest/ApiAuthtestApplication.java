@@ -35,7 +35,7 @@ public class ApiAuthtestApplication implements CommandLineRunner {
 			ObjectAccessConfigService objectAccessConfigService,
 			EndpointExecutionService endpointExecutionService,
 			@Value("${AUTHTEST_SPEC:classpath:openapi.yaml}") Resource openApiSpec,
-			@Value("${AUTHTEST_BASE_URL:http://localhost:8091}") String baseUrl,
+			@Value("${AUTHTEST_BASE_URL:http://localhost:8072|}") String baseUrl,
 			@Value("${AUTHTEST_REPORT_PATH:authtest-report.txt}") Path reportPath) {
 		this.endpointService = endpointService;
 		this.authenticationConfigService = authenticationConfigService;

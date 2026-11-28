@@ -136,8 +136,8 @@ personalizados, use os mesmos valores de `POSTGRES_CONTAINER_NAME`,
 
 ## Reconstruir imagens Docker
 
-Para remover as imagens locais de todos os serviços TCC e reconstruí-las, execute
-na pasta `api-authtest`:
+Para remover as imagens locais dos serviços configurados neste setup e
+reconstruí-las, execute na pasta `api-authtest`:
 
 ```bash
 ./scripts/setup/rebuild-all-images.sh
@@ -145,5 +145,14 @@ na pasta `api-authtest`:
 
 O script remove somente a tag `tcc/<serviço>:local` de cada serviço e então
 chama `build-images.sh`, localizado em
-`api-authtest/scripts/setup/doc`, usando os diretórios dos serviços na raiz de
-`tcc`. Para outra tag, defina `IMAGE_TAG` antes de executar o script.
+`api-authtest/scripts/setup/doc`. As quatro APIs inseguras são construídas a
+partir de seus diretórios em `no-secure-api`: `crapi`, `no-roles-api`,
+`no-roles-no-validation-api` e `no-validation-api`. Todas expõem
+`GET /object/{id}` nas portas locais `8070`–`8073`, respectivamente. `crapi`
+não exige autenticação; as outras exigem JWT válido. `no-roles-api` valida o
+acesso ao objeto, mas não roles; `no-roles-no-validation-api` valida apenas o
+JWT; `no-validation-api` valida a role `objectrole`, mas não o acesso ao objeto.
+Novas APIs adicionadas ao repositório `no-secure-api` não são incluídas
+automaticamente: adicione-as à lista de serviços dos scripts e aos arquivos
+Compose quando forem integradas ao setup. Para outra tag, defina `IMAGE_TAG`
+antes de executar o script.

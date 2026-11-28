@@ -43,8 +43,8 @@ services:
       - -f
       - /base-objects.sql
 
-  no-secure-api:
-    image: tcc/no-secure-api:${IMAGE_TAG:-local}
+  crapi:
+    image: tcc/crapi:${IMAGE_TAG:-local}
     depends_on:
       base-objects-init:
         condition: service_completed_successfully
@@ -54,6 +54,56 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
     expose:
       - "8080"
+
+  no-roles-api:
+    image: tcc/no-roles-api:${IMAGE_TAG:-local}
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/authtest}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://host.docker.internal:8080/realms/authtest/protocol/openid-connect/certs}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-auth-api-test}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    expose:
+      - "8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  no-roles-no-validation-api:
+    image: tcc/no-roles-no-validation-api:${IMAGE_TAG:-local}
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/authtest}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://host.docker.internal:8080/realms/authtest/protocol/openid-connect/certs}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    expose:
+      - "8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  no-validation-api:
+    image: tcc/no-validation-api:${IMAGE_TAG:-local}
+    depends_on:
+      base-objects-init:
+        condition: service_completed_successfully
+    environment:
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8080/realms/authtest}
+      KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://host.docker.internal:8080/realms/authtest/protocol/openid-connect/certs}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-auth-api-test}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      DATABASE_USERNAME: ${POSTGRES_USER:-keycloak}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-keycloakpass}
+    expose:
+      - "8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   secure-api:
     image: tcc/secure-api:${IMAGE_TAG:-local}
